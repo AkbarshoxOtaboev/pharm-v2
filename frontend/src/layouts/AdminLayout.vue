@@ -38,6 +38,7 @@ const navGroups = computed(() => [
     items: [
       { to: '/admin/cash-register', label: t('nav.cash'), icon: 'cash' },
       { to: '/admin/courier-reports', label: t('nav.courierReports'), icon: 'report' },
+      { to: '/admin/accepted-payments', label: t('nav.acceptedPayments'), icon: 'arrivals' },
     ],
   },
   {

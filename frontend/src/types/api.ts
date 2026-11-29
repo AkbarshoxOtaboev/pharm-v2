@@ -325,6 +325,16 @@ export interface StoreResponse {
   storeStatus?: Status
 }
 
+export interface StockReportResponse {
+  productId: number
+  productName?: string
+  unitType?: UnitType
+  storeQuantity: number
+  courierQuantity: number
+  ordersQuantity: number
+  totalQuantity: number
+}
+
 export interface StoreDTO {
   quantity: number
   dateOfArrival?: string

@@ -1,16 +1,24 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { fetchCashSummary, fetchDailyCashPage } from '@/api/cashRegister.api'
+import {
+  fetchCashPage,
+  fetchCashSummary,
+  fetchDailyCashPage,
+  returnAllCash,
+  returnCash,
+} from '@/api/cashRegister.api'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import AppInput from '@/components/ui/AppInput.vue'
+import AppModal from '@/components/ui/AppModal.vue'
 import AppSelect from '@/components/ui/AppSelect.vue'
+import AppTextarea from '@/components/ui/AppTextarea.vue'
 import DataTable from '@/components/ui/DataTable.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import PaginationBar from '@/components/ui/PaginationBar.vue'
 import StatCard from '@/components/ui/StatCard.vue'
-import type { CashSummaryResponse, DailyCashDTO } from '@/types/api'
+import type { CashRegisterResponse, CashSummaryResponse, CourierCashRow, DailyCashDTO } from '@/types/api'
 import { apiError, dateTime, isoDate, money } from '@/utils/format'
 
 /** 0 = all rows */
@@ -86,6 +94,90 @@ watch([from, to, size], () => {
   page.value = 0
   void load()
 })
+
+/* ---- Courier cash handover (kassa accepts the money from the courier) ---- */
+const message = ref('')
+
+const acceptRow = ref<CourierCashRow | null>(null)
+const acceptComment = ref('')
+const acceptSaving = ref(false)
+const acceptError = ref('')
+
+const detailsRow = ref<CourierCashRow | null>(null)
+const detailsItems = ref<CashRegisterResponse[]>([])
+const detailsLoading = ref(false)
+const detailsError = ref('')
+const entrySavingId = ref<number | null>(null)
+/** Optional per-order comment typed by the admin before accepting the money. */
+const entryComments = reactive<Record<number, string>>({})
+
+const courierRows = computed(() =>
+  (summary.value?.couriers ?? []).filter((c) => c.onCourierSum > 0 || c.handedSum > 0),
+)
+
+function openAccept(row: CourierCashRow) {
+  acceptRow.value = row
+  acceptComment.value = ''
+  acceptError.value = ''
+}
+
+async function doAcceptAll() {
+  const row = acceptRow.value
+  if (!row) return
+  acceptSaving.value = true
+  acceptError.value = ''
+  try {
+    const res = await returnAllCash(row.courierId, acceptComment.value.trim() || undefined)
+    acceptRow.value = null
+    message.value = t('cash.acceptOk', { name: row.courierName || '', sum: money(res.data?.total) })
+    if (detailsRow.value?.courierId === row.courierId) detailsRow.value = null
+    await load(true)
+  } catch (e) {
+    acceptError.value = apiError(e, 'errors.cashAcceptFailed')
+  } finally {
+    acceptSaving.value = false
+  }
+}
+
+async function loadDetails(row: CourierCashRow) {
+  detailsLoading.value = true
+  detailsError.value = ''
+  try {
+    const res = await fetchCashPage({ courierId: row.courierId, status: 'ON_COURIER', page: 0, size: 0 })
+    detailsItems.value = res.data || []
+  } catch (e) {
+    detailsError.value = apiError(e, 'errors.loadCash')
+  } finally {
+    detailsLoading.value = false
+  }
+}
+
+function openDetails(row: CourierCashRow) {
+  detailsRow.value = row
+  detailsItems.value = []
+  for (const key of Object.keys(entryComments)) delete entryComments[Number(key)]
+  void loadDetails(row)
+}
+
+async function acceptEntry(entry: CashRegisterResponse) {
+  if (!detailsRow.value) return
+  entrySavingId.value = entry.id
+  detailsError.value = ''
+  try {
+    await returnCash(entry.id, entryComments[entry.id]?.trim() || undefined)
+    delete entryComments[entry.id]
+    message.value = t('cash.acceptOk', {
+      name: detailsRow.value.courierName || '',
+      sum: money(entry.orderTotalSum),
+    })
+    await Promise.all([loadDetails(detailsRow.value), load(true)])
+    if (!detailsItems.value.length) detailsRow.value = null
+  } catch (e) {
+    detailsError.value = apiError(e, 'errors.cashAcceptFailed')
+  } finally {
+    entrySavingId.value = null
+  }
+}
 
 function goToPage(p: number) {
   page.value = p
@@ -230,6 +322,68 @@ onBeforeUnmount(() => clearInterval(timer))
       />
     </div>
 
+    <div
+      v-if="message"
+      class="mb-4 flex items-center gap-2 rounded-xl border border-success-100 bg-success-50 px-4 py-3 text-theme-sm text-success-700 dark:border-success-500/20 dark:bg-success-500/10"
+    >
+      <AppIcon name="check" class="size-4.5" />
+      {{ message }}
+    </div>
+
+    <h2 class="mb-3 flex items-center gap-2 text-lg font-semibold text-gray-800 dark:text-white/90">
+      <AppIcon name="truck" class="text-brand-500" />
+      {{ t('cash.couriersTitle') }}
+    </h2>
+    <p class="mb-3 text-theme-xs text-gray-500 dark:text-gray-400">{{ t('cash.couriersHint') }}</p>
+    <DataTable
+      class="mb-8"
+      :loading="loading && !summary"
+      :empty="!loading && !courierRows.length ? t('cash.couriersEmpty') : undefined"
+    >
+      <template #head>
+        <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.courier') }}</th>
+        <th class="px-5 py-3 text-right text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('cash.onCourier') }}</th>
+        <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('cash.unhandedOrders') }}</th>
+        <th class="px-5 py-3 text-right text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('cash.handedInPeriod') }}</th>
+        <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('cash.lastHanded') }}</th>
+        <th class="px-5 py-3 text-right text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.actions') }}</th>
+      </template>
+      <tr v-for="c in courierRows" :key="c.courierId">
+        <td class="px-5 py-3 text-theme-sm font-medium text-gray-800 dark:text-white/90">{{ c.courierName || t('common.empty') }}</td>
+        <td
+          class="whitespace-nowrap px-5 py-3 text-right text-theme-sm font-semibold"
+          :class="c.onCourierSum > 0 ? 'text-warning-600 dark:text-warning-500' : 'text-gray-400'"
+        >
+          {{ money(c.onCourierSum) }}
+        </td>
+        <td class="px-5 py-3 text-theme-sm text-gray-600 dark:text-gray-400">
+          <template v-if="c.onCourierCount > 0">
+            {{ t('cash.ordersHint', { count: c.onCourierCount }) }}
+            <span class="text-theme-xs text-gray-400">· {{ t('cash.since', { date: dateTime(c.oldestOnCourierAt) }) }}</span>
+          </template>
+          <span v-else class="text-gray-400">{{ t('common.empty') }}</span>
+        </td>
+        <td class="whitespace-nowrap px-5 py-3 text-right text-theme-sm text-gray-700 dark:text-gray-300">
+          {{ money(c.handedSum) }}
+          <span class="text-theme-xs text-gray-400">· {{ t('cash.ordersHint', { count: c.handedCount }) }}</span>
+        </td>
+        <td class="whitespace-nowrap px-5 py-3 text-theme-sm text-gray-600 dark:text-gray-400">
+          {{ dateTime(c.lastHandedAt) || t('common.empty') }}
+        </td>
+        <td class="px-5 py-3">
+          <div class="flex justify-end gap-2">
+            <AppButton size="sm" variant="secondary" :disabled="c.onCourierCount <= 0" @click="openDetails(c)">
+              {{ t('cash.entries') }}
+            </AppButton>
+            <AppButton size="sm" variant="success" :disabled="c.onCourierCount <= 0" @click="openAccept(c)">
+              <AppIcon name="check" class="size-4" />
+              {{ t('cash.acceptAll') }}
+            </AppButton>
+          </div>
+        </td>
+      </tr>
+    </DataTable>
+
     <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
       <h2 class="flex items-center gap-2 text-lg font-semibold text-gray-800 dark:text-white/90">
         <AppIcon name="calendar" class="text-brand-500" />
@@ -270,5 +424,86 @@ onBeforeUnmount(() => clearInterval(timer))
       :loading="loading"
       @update:page="goToPage"
     />
+
+    <AppModal :open="!!acceptRow" :title="t('cash.acceptTitle')" @close="acceptRow = null">
+      <div
+        v-if="acceptError"
+        class="mb-4 flex items-center gap-2 rounded-xl border border-error-100 bg-error-50 px-4 py-3 text-theme-sm text-error-600 dark:border-error-500/20 dark:bg-error-500/10"
+      >
+        <AppIcon name="alert" class="size-4.5" />
+        {{ acceptError }}
+      </div>
+      <form v-if="acceptRow" class="space-y-4" @submit.prevent="doAcceptAll">
+        <p class="rounded-xl bg-success-50 px-4 py-3 text-theme-sm text-success-700 dark:bg-success-500/10 dark:text-success-500">
+          {{
+            t('cash.acceptConfirm', {
+              name: acceptRow.courierName || '',
+              sum: money(acceptRow.onCourierSum),
+              count: acceptRow.onCourierCount,
+            })
+          }}
+        </p>
+        <AppTextarea v-model="acceptComment" :label="t('common.comment')" />
+        <div class="flex justify-end gap-2 border-t border-gray-100 pt-4 dark:border-gray-800">
+          <AppButton type="button" variant="secondary" @click="acceptRow = null">{{ t('common.cancel') }}</AppButton>
+          <AppButton type="submit" variant="success" :loading="acceptSaving">
+            <AppIcon v-if="!acceptSaving" name="check" class="size-4.5" />
+            {{ t('cash.accept') }}
+          </AppButton>
+        </div>
+      </form>
+    </AppModal>
+
+    <AppModal
+      :open="!!detailsRow"
+      :title="t('cash.entriesTitle', { name: detailsRow?.courierName || '' })"
+      @close="detailsRow = null"
+    >
+      <div
+        v-if="detailsError"
+        class="mb-4 flex items-center gap-2 rounded-xl border border-error-100 bg-error-50 px-4 py-3 text-theme-sm text-error-600 dark:border-error-500/20 dark:bg-error-500/10"
+      >
+        <AppIcon name="alert" class="size-4.5" />
+        {{ detailsError }}
+      </div>
+      <DataTable
+        :loading="detailsLoading && !detailsItems.length"
+        :empty="!detailsLoading && !detailsItems.length ? t('cash.entriesEmpty') : undefined"
+      >
+        <template #head>
+          <th class="px-4 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.order') }}</th>
+          <th class="px-4 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('cash.deliveredAt') }}</th>
+          <th class="px-4 py-3 text-right text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.amount') }}</th>
+          <th class="min-w-48 px-4 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.comment') }}</th>
+          <th class="px-4 py-3 text-right text-theme-xs font-medium text-gray-500 dark:text-gray-400" />
+        </template>
+        <tr v-for="e in detailsItems" :key="e.id">
+          <td class="px-4 py-3 text-theme-sm">
+            <RouterLink :to="`/admin/orders/${e.orderId}`" class="font-medium text-brand-500 hover:underline">
+              #{{ e.orderId }}
+            </RouterLink>
+          </td>
+          <td class="whitespace-nowrap px-4 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ dateTime(e.createdAt) }}</td>
+          <td class="whitespace-nowrap px-4 py-3 text-right text-theme-sm font-semibold text-gray-800 dark:text-white/90">
+            {{ money(e.orderTotalSum) }}
+          </td>
+          <td class="px-4 py-3">
+            <input
+              v-model="entryComments[e.id]"
+              type="text"
+              maxlength="255"
+              :placeholder="t('cash.commentOptional')"
+              class="h-9 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-theme-sm text-gray-800 placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:text-white/90"
+              @keydown.enter.prevent="acceptEntry(e)"
+            />
+          </td>
+          <td class="px-4 py-3 text-right">
+            <AppButton size="sm" variant="success" :loading="entrySavingId === e.id" @click="acceptEntry(e)">
+              {{ t('cash.accept') }}
+            </AppButton>
+          </td>
+        </tr>
+      </DataTable>
+    </AppModal>
   </div>
 </template>

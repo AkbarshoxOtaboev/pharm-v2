@@ -2,7 +2,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { enumLabel } from '@/i18n'
-import { addStoreArrival, fetchStore, fetchStoreStatistics } from '@/api/store.api'
+import { addStoreArrival, fetchStockReport, fetchStore, fetchStoreStatistics } from '@/api/store.api'
 import AppBadge from '@/components/ui/AppBadge.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
@@ -12,13 +12,14 @@ import AppTextarea from '@/components/ui/AppTextarea.vue'
 import DataTable from '@/components/ui/DataTable.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import StatCard from '@/components/ui/StatCard.vue'
-import type { StoreResponse, StoreStatisticsResponse } from '@/types/api'
-import { apiError, money, statusTone } from '@/utils/format'
+import type { StockReportResponse, StoreResponse, StoreStatisticsResponse } from '@/types/api'
+import { apiError, isoDate, money, statusTone } from '@/utils/format'
 
 const { t } = useI18n()
 const items = ref<StoreResponse[]>([])
 const stats = ref<StoreStatisticsResponse | null>(null)
 const loading = ref(false)
+const exporting = ref(false)
 const error = ref('')
 
 const arrivalOpen = ref(false)
@@ -80,6 +81,77 @@ async function saveArrival() {
   }
 }
 
+async function exportExcel() {
+  exporting.value = true
+  error.value = ''
+  try {
+    const [{ default: writeXlsxFile }, res] = await Promise.all([
+      import('write-excel-file/browser'),
+      fetchStockReport(),
+    ])
+    const rows = res.data || []
+    const sum = (pick: (r: StockReportResponse) => number | undefined) =>
+      rows.reduce((s, r) => s + Number(pick(r) ?? 0), 0)
+    const today = isoDate(new Date())
+    const header = (value: string) => ({
+      value,
+      fontWeight: 'bold' as const,
+      backgroundColor: '#E5E7EB',
+      borderStyle: 'thin' as const,
+      align: 'center' as const,
+    })
+    const cell = { borderStyle: 'thin' as const }
+    const qty = (value: number, bold = false) => ({
+      ...cell,
+      value,
+      type: Number,
+      format: '#,##0.##',
+      align: 'center' as const,
+      ...(bold ? { fontWeight: 'bold' as const } : {}),
+    })
+
+    await writeXlsxFile(
+      [
+        [{ value: t('store.excelTitle'), fontWeight: 'bold', fontSize: 14, columnSpan: 6 }, null, null, null, null, null],
+        [{ value: t('store.excelDate', { date: today }), columnSpan: 6 }, null, null, null, null, null],
+        [],
+        [
+          header('№'),
+          header(t('store.excelProduct')),
+          header(t('store.inStore')),
+          header(t('store.inCourier')),
+          header(t('store.inOrders')),
+          header(t('store.grandTotal')),
+        ],
+        ...rows.map((r, i) => [
+          { ...cell, value: i + 1, type: Number, align: 'center' as const },
+          { ...cell, value: r.productName || t('common.empty') },
+          qty(Number(r.storeQuantity ?? 0)),
+          qty(Number(r.courierQuantity ?? 0)),
+          qty(Number(r.ordersQuantity ?? 0)),
+          qty(Number(r.totalQuantity ?? 0), true),
+        ]),
+        [
+          { ...cell, value: t('common.total'), fontWeight: 'bold', columnSpan: 2 },
+          null,
+          qty(sum((r) => r.storeQuantity), true),
+          qty(sum((r) => r.courierQuantity), true),
+          qty(sum((r) => r.ordersQuantity), true),
+          qty(sum((r) => r.totalQuantity), true),
+        ],
+      ],
+      {
+        sheet: t('store.title'),
+        columns: [{ width: 6 }, { width: 36 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 14 }],
+      },
+    ).toFile(`ombor_qoldiq_${today}.xlsx`)
+  } catch (e) {
+    error.value = apiError(e, 'errors.exportFailed')
+  } finally {
+    exporting.value = false
+  }
+}
+
 onMounted(loadStore)
 </script>
 
@@ -87,6 +159,10 @@ onMounted(loadStore)
   <div>
     <PageHeader :title="t('store.title')" :subtitle="t('store.subtitle')">
       <template #actions>
+        <AppButton variant="success" :loading="exporting" @click="exportExcel">
+          <AppIcon v-if="!exporting" name="download" class="size-4.5" />
+          {{ t('store.exportExcel') }}
+        </AppButton>
         <RouterLink
           to="/admin/store-history"
           class="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-theme-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-800 dark:bg-white/5 dark:text-gray-300 dark:hover:bg-white/10"

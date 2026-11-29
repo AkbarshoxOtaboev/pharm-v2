@@ -1,6 +1,7 @@
 import api from './axios'
 import type {
   ApiResponse,
+  StockReportResponse,
   StoreDTO,
   StoreHistoryResponse,
   StoreResponse,
@@ -38,6 +39,11 @@ export async function fetchStoreHistoryPage(params: {
 
 export async function fetchStoreStatistics() {
   const { data } = await api.get<ApiResponse<StoreStatisticsResponse>>('/store/statistics')
+  return data
+}
+
+export async function fetchStockReport() {
+  const { data } = await api.get<ApiResponse<StockReportResponse[]>>('/store/stock-report')
   return data
 }
 

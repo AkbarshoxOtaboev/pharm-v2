@@ -19,6 +19,23 @@ public interface OrderItemRepository extends JpaRepository<OrderItem, Long> {
         Long getOrdersCount();
     }
 
+    interface ReservedProductView {
+        Long getProductId();
+        String getProductName();
+        BigDecimal getQuantity();
+    }
+
+    /** Quantity per product reserved by orders in the given statuses (all couriers). */
+    @Query("""
+            SELECT oi.product.id AS productId,
+                   MAX(oi.product.name) AS productName,
+                   COALESCE(SUM(oi.quantity), 0) AS quantity
+            FROM OrderItem oi
+            WHERE oi.order.orderStatus IN :statuses
+            GROUP BY oi.product.id
+            """)
+    List<ReservedProductView> reservedAllByProduct(@Param("statuses") Collection<OrderStatus> statuses);
+
     @Query("""
             SELECT oi.product.id AS productId,
                    COALESCE(SUM(oi.quantity), 0) AS quantity,

@@ -1,6 +1,8 @@
 package uz.uwon.pharm.cashRegister;
 
 import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Sort;
@@ -9,6 +11,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uz.uwon.pharm.common.PageRequests;
 import uz.uwon.pharm.exceptions.NotFoundException;
+import uz.uwon.pharm.order.Order;
+import uz.uwon.pharm.order.OrderStatus;
 import uz.uwon.pharm.users.User;
 import uz.uwon.pharm.users.UserRepository;
 import uz.uwon.pharm.utils.Status;
@@ -88,9 +92,14 @@ public class CashRegisterServiceImplement implements CashRegisterService  {
         if (register.getRegisterStatus() == CashRegisterStatus.ON_ADMIN) {
             return;
         }
+        // The courier owes money only for orders that were really delivered.
+        if (register.getOrderId() == null || !repository.isOrderDelivered(register.getOrderId())) {
+            throw new IllegalArgumentException("Order is not delivered");
+        }
         register.setDateTime(LocalDateTime.now());
         register.setRegisterStatus(CashRegisterStatus.ON_ADMIN);
-        register.setComment(comment);
+        // The comment is optional: it is written only when the admin typed something.
+        if (comment != null && !comment.isBlank()) register.setComment(comment.trim());
     }
 
     @Override
@@ -182,13 +191,23 @@ public class CashRegisterServiceImplement implements CashRegisterService  {
         Specification<CashRegister> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             predicates.add(cb.equal(root.get("status"), Status.ACTIVE));
+            // Cash entries count only for orders that have been delivered.
+            Subquery<Long> delivered = query.subquery(Long.class);
+            Root<Order> order = delivered.from(Order.class);
+            delivered.select(order.get("id")).where(
+                    cb.equal(order.get("id"), root.get("orderId")),
+                    cb.equal(order.get("orderStatus"), OrderStatus.DELIVERED));
+            predicates.add(cb.exists(delivered));
             if (courierId != null) predicates.add(cb.equal(root.get("courier").get("id"), courierId));
             if (status != null) predicates.add(cb.equal(root.get("registerStatus"), status));
             if (from != null) predicates.add(cb.greaterThanOrEqualTo(root.get(dateField), from.atStartOfDay()));
             if (to != null) predicates.add(cb.lessThan(root.get(dateField), to.plusDays(1).atStartOfDay()));
             return cb.and(predicates.toArray(Predicate[]::new));
         };
-        return repository.findAll(spec, PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "id")))
+        Sort sort = status == CashRegisterStatus.ON_ADMIN
+                ? Sort.by(Sort.Direction.DESC, "dateTime", "id")
+                : Sort.by(Sort.Direction.DESC, "id");
+        return repository.findAll(spec, PageRequests.of(page, size, sort))
                 .map(this::mapToResponse);
     }
 
@@ -196,8 +215,7 @@ public class CashRegisterServiceImplement implements CashRegisterService  {
     public BigDecimal returnAll(Long courierId, String comment) {
         LocalDateTime now = LocalDateTime.now();
         BigDecimal sum = BigDecimal.ZERO;
-        for (CashRegister register : repository.findByCourierIdAndRegisterStatus(courierId, CashRegisterStatus.ON_COURIER)) {
-            if (register.getStatus() != Status.ACTIVE) continue;
+        for (CashRegister register : repository.findHandableByCourier(courierId)) {
             register.setRegisterStatus(CashRegisterStatus.ON_ADMIN);
             register.setDateTime(now);
             if (comment != null && !comment.isBlank()) register.setComment(comment);

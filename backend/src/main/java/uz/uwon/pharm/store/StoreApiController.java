@@ -52,6 +52,11 @@ public class StoreApiController {
         return ApiResponse.ok(storeService.getStoreStatistics());
     }
 
+    @GetMapping("/stock-report")
+    public ApiResponse<List<StockReportResponse>> stockReport() {
+        return ApiResponse.ok(storeService.getStockReport());
+    }
+
     @GetMapping("/{id}")
     public ApiResponse<StoreResponse> get(@PathVariable Long id) {
         return ApiResponse.ok(storeService.findById(id));

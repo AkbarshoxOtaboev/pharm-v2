@@ -30,7 +30,8 @@
     "saleLogs": "Сотув логлари",
     "profile": "Профил",
     "storeHistory": "Киримлар тарихи",
-    "courierTransfers": "Трансферлар тарихи"
+    "courierTransfers": "Трансферлар тарихи",
+    "acceptedPayments": "Қабул қилинган тўловлар"
   },
   "common": {
     "home": "Бош саҳифа",
@@ -402,7 +403,15 @@
     "arrival": "Кирим",
     "arrivalTitle": "Кирим — {name}",
     "history": "Кирим тарихи",
-    "historyEmpty": "Тарих бўш"
+    "historyEmpty": "Тарих бўш",
+    "exportExcel": "Excel юклаш",
+    "excelTitle": "Омбор қолдиқлари",
+    "excelProduct": "Маҳсулот номи",
+    "excelDate": "Сана: {date}",
+    "inStore": "Омборда",
+    "inCourier": "Курьерда",
+    "inOrders": "Буюртмада",
+    "grandTotal": "Умумий"
   },
   "courierStock": {
     "title": "Курьер захира",
@@ -437,7 +446,11 @@
     "onCourier": "Курьерда",
     "afterTransfer": "Кейин: омборда {store}, курьерда {courier}",
     "afterReturn": "Қайтарилгандан кейин курьерда {qty} қолади",
-    "returnAll": "Ҳаммасини қайтариш"
+    "returnAll": "Ҳаммасини қайтариш",
+    "exportExcel": "Excel юклаш",
+    "excelTitle": "Курьер захираси — {name}",
+    "excelDate": "Сана: {date}",
+    "excelProduct": "Маҳсулот номи"
   },
   "cash": {
     "title": "Касса",
@@ -455,7 +468,24 @@
     "receivedSum": "Қабул қилинган сумма",
     "exportExcel": "Excel юклаш",
     "excelTitle": "Касса — кунлик қабул қилинган пуллар",
-    "excelPeriod": "Давр: {period}"
+    "excelPeriod": "Давр: {period}",
+    "couriersTitle": "Курьерлар кассаси",
+    "couriersHint": "Курьер етказилган буюртмадан олган нақд пулни кассага топширади. Пулни қабул қилганингизда ёзувлар “топширилган” бўлади.",
+    "couriersEmpty": "Курьерларда пул йўқ",
+    "unhandedOrders": "Топширилмаган буюртмалар",
+    "since": "{date} дан бери",
+    "lastHanded": "Охирги топшириш",
+    "entries": "Буюртмалар",
+    "acceptAll": "Ҳаммасини қабул қилиш",
+    "accept": "Қабул қилиш",
+    "acceptTitle": "Пулни қабул қилиш",
+    "acceptConfirm": "{name} курьердан {count} та буюртма бўйича {sum} сўм нақд пул кассага қабул қилинади.",
+    "acceptOk": "{name}: {sum} сўм кассага қабул қилинди",
+    "entriesTitle": "Топширилмаган буюртмалар — {name}",
+    "entriesEmpty": "Топширилмаган буюртмалар йўқ",
+    "deliveredAt": "Етказилган вақт",
+    "acceptedAt": "Қабул қилинган вақт",
+    "commentOptional": "Изоҳ (ихтиёрий)"
   },
   "courierReports": {
     "title": "Курьер ҳисоботлари",
@@ -475,7 +505,19 @@
     "cashSection": "Курьер кассаси",
     "onCourierHint": "{count} та буюртма · энг эскиси {date}",
     "noDebt": "Курьерда топширилмаган пул йўқ",
-    "handedHint": "{count} та буюртма · охиргиси {date}"
+    "handedHint": "{count} та буюртма · охиргиси {date}",
+    "cancelledSum": "Бекор қилинган сумма",
+    "handedToCash": "Кассага топширилган",
+    "handoverProgress": "Кассага топшириш даражаси",
+    "periodsTitle": "Даврлар бўйича",
+    "swipeHint": "Кунлик, ойлик ва йиллик кўриниш — суринг ёки тугмаларни босинг",
+    "period": {
+      "day": "Кунлик",
+      "month": "Ойлик",
+      "year": "Йиллик"
+    },
+    "rangeTitle": "Танланган давр",
+    "paymentSplit": "Тўлов тақсимоти"
   },
   "saleLogs": {
     "title": "Сотув логлари",
@@ -630,7 +672,8 @@
       "UNSUPPORTED_MEDIA_TYPE": "Маълумот тури қўлланмайди",
       "FILE_TOO_LARGE": "Файл ҳажми жуда катта",
       "INTERNAL_ERROR": "Сервер хатоси"
-    }
+    },
+    "cashAcceptFailed": "Пулни қабул қилиб бўлмади"
   },
   "storeHistory": {
     "title": "Киримлар тарихи",
@@ -646,5 +689,27 @@
       "INCOME": "Курьерга берилди",
       "RETURN": "Омборга қайтарилди"
     }
+  },
+  "acceptedPayments": {
+    "title": "Қабул қилинган тўловлар",
+    "subtitle": "Админ курьерлардан кассага қабул қилган нақд пуллар",
+    "exportExcel": "Excel юклаш",
+    "excelTitle": "Админ қабул қилган тўловлар",
+    "allCouriers": "Барча курьерлар",
+    "acceptedSum": "Қабул қилинган сумма",
+    "ordersCount": "Буюртмалар сони",
+    "inPeriod": "Танланган даврда",
+    "couriersCount": "Курьерлар",
+    "couriersHint": "Пул топширган курьерлар сони",
+    "list": "Тўловлар рўйхати",
+    "empty": "Танланган даврда қабул қилинган тўловлар йўқ"
+  },
+  "periodSwiper": {
+    "day": "Кунлик",
+    "month": "Ойлик",
+    "year": "Йиллик",
+    "custom": "Қўлда киритилган оралиқ",
+    "current": "Ҳозирги давр",
+    "hint": "Суринг ёки тугмаларни босинг"
   }
 }

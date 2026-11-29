@@ -126,6 +126,11 @@ const router = createRouter({
           component: () => import('@/pages/admin/CourierReportsPage.vue'),
         },
         {
+          path: 'accepted-payments',
+          name: 'admin-accepted-payments',
+          component: () => import('@/pages/admin/AcceptedPaymentsPage.vue'),
+        },
+        {
           path: 'sale-logs',
           name: 'admin-sale-logs',
           component: () => import('@/pages/admin/SaleLogsPage.vue'),

@@ -25,6 +25,25 @@ public interface CashRegisterRepository extends JpaRepository<CashRegister, Long
 
     List<CashRegister> findByCourierIdAndRegisterStatus(Long courierId, CashRegisterStatus registerStatus);
 
+    /** Courier money that can be handed over: active entries whose order has really been delivered. */
+    @Query("""
+    SELECT c FROM CashRegister c
+    WHERE c.courier.id = :courierId
+      AND c.registerStatus = uz.uwon.pharm.cashRegister.CashRegisterStatus.ON_COURIER
+      AND c.status = uz.uwon.pharm.utils.Status.ACTIVE
+      AND EXISTS (SELECT 1 FROM uz.uwon.pharm.order.Order ord
+                  WHERE ord.id = c.orderId
+                    AND ord.orderStatus = uz.uwon.pharm.order.OrderStatus.DELIVERED)
+""")
+    List<CashRegister> findHandableByCourier(@Param("courierId") Long courierId);
+
+    @Query("""
+    SELECT COUNT(ord) > 0 FROM uz.uwon.pharm.order.Order ord
+    WHERE ord.id = :orderId
+      AND ord.orderStatus = uz.uwon.pharm.order.OrderStatus.DELIVERED
+""")
+    boolean isOrderDelivered(@Param("orderId") Long orderId);
+
     @Query(value = """
     SELECT 
         DATE(c.date_time) AS date,
@@ -73,6 +92,9 @@ public interface CashRegisterRepository extends JpaRepository<CashRegister, Long
     WHERE o.courier = :courier
       AND o.registerStatus = 'ON_COURIER'
       AND o.createdAt BETWEEN :from AND :to
+      AND EXISTS (SELECT 1 FROM uz.uwon.pharm.order.Order ord
+                  WHERE ord.id = o.orderId
+                    AND ord.orderStatus = uz.uwon.pharm.order.OrderStatus.DELIVERED)
 """)
     BigDecimal totalCourierCash(@Param("courier") User courier,
                                 @Param("from") LocalDateTime from,
@@ -98,6 +120,9 @@ public interface CashRegisterRepository extends JpaRepository<CashRegister, Long
                     THEN c.dateTime END) AS lastHandedAt
     FROM CashRegister c
     WHERE c.status = uz.uwon.pharm.utils.Status.ACTIVE
+      AND EXISTS (SELECT 1 FROM uz.uwon.pharm.order.Order ord
+                  WHERE ord.id = c.orderId
+                    AND ord.orderStatus = uz.uwon.pharm.order.OrderStatus.DELIVERED)
     GROUP BY c.courier.id, c.courier.fullName
 """)
     List<CourierCashView> courierBalances(@Param("from") LocalDateTime from,

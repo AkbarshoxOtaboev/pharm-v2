@@ -286,15 +286,21 @@ public class OrderServiceImplement implements OrderService {
 
             order.setOrderStatus(newStatus);
 
-            log.info("save cash");
+            // Only cash payments are physically collected by the courier and must be handed
+            // over to the cash register; card payments never pass through the courier's hands.
+            if (order.getPaymentType() != PaymentType.CARD) {
+                log.info("save cash");
 
-            CashRegisterDTO dto = CashRegisterDTO.builder()
-                    .courierId(order.getUser().getId())
-                    .orderId(order.getId())
-                    .orderTotalSum(order.getTotalSum())
-                    .build();
+                CashRegisterDTO dto = CashRegisterDTO.builder()
+                        .courierId(order.getUser().getId())
+                        .orderId(order.getId())
+                        .orderTotalSum(order.getTotalSum())
+                        .build();
 
-            cashRegisterService.save(dto);
+                cashRegisterService.save(dto);
+            } else {
+                log.info("order {} paid by card, no courier cash entry", order.getId());
+            }
 
             for (OrderItem item : items) {
 

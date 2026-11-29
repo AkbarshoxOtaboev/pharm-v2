@@ -30,7 +30,8 @@
     "saleLogs": "Sotuv loglari",
     "profile": "Profil",
     "storeHistory": "Kirimlar tarixi",
-    "courierTransfers": "Transferlar tarixi"
+    "courierTransfers": "Transferlar tarixi",
+    "acceptedPayments": "Qabul qilingan to‘lovlar"
   },
   "common": {
     "home": "Bosh sahifa",
@@ -402,7 +403,15 @@
     "arrival": "Kirim",
     "arrivalTitle": "Kirim — {name}",
     "history": "Kirim tarixi",
-    "historyEmpty": "Tarix bo‘sh"
+    "historyEmpty": "Tarix bo‘sh",
+    "exportExcel": "Excel yuklash",
+    "excelTitle": "Ombor qoldiqlari",
+    "excelProduct": "Mahsulot nomi",
+    "excelDate": "Sana: {date}",
+    "inStore": "Omborda",
+    "inCourier": "Kuryerda",
+    "inOrders": "Buyurtmada",
+    "grandTotal": "Umumiy"
   },
   "courierStock": {
     "title": "Kuryer zaxira",
@@ -437,7 +446,11 @@
     "onCourier": "Kuryerda",
     "afterTransfer": "Keyin: omborda {store}, kuryerda {courier}",
     "afterReturn": "Qaytarilgandan keyin kuryerda {qty} qoladi",
-    "returnAll": "Hammasini qaytarish"
+    "returnAll": "Hammasini qaytarish",
+    "exportExcel": "Excel yuklash",
+    "excelTitle": "Kuryer zaxirasi — {name}",
+    "excelDate": "Sana: {date}",
+    "excelProduct": "Mahsulot nomi"
   },
   "cash": {
     "title": "Kassa",
@@ -455,7 +468,24 @@
     "receivedSum": "Qabul qilingan summa",
     "exportExcel": "Excel yuklash",
     "excelTitle": "Kassa — kunlik qabul qilingan pullar",
-    "excelPeriod": "Davr: {period}"
+    "excelPeriod": "Davr: {period}",
+    "couriersTitle": "Kuryerlar kassasi",
+    "couriersHint": "Kuryer yetkazilgan buyurtmadan olgan naqd pulni kassaga topshiradi. Pulni qabul qilganingizda yozuvlar “topshirilgan” bo‘ladi.",
+    "couriersEmpty": "Kuryerlarda pul yo‘q",
+    "unhandedOrders": "Topshirilmagan buyurtmalar",
+    "since": "{date} dan beri",
+    "lastHanded": "Oxirgi topshirish",
+    "entries": "Buyurtmalar",
+    "acceptAll": "Hammasini qabul qilish",
+    "accept": "Qabul qilish",
+    "acceptTitle": "Pulni qabul qilish",
+    "acceptConfirm": "{name} kuryerdan {count} ta buyurtma bo‘yicha {sum} so‘m naqd pul kassaga qabul qilinadi.",
+    "acceptOk": "{name}: {sum} so‘m kassaga qabul qilindi",
+    "entriesTitle": "Topshirilmagan buyurtmalar — {name}",
+    "entriesEmpty": "Topshirilmagan buyurtmalar yo‘q",
+    "deliveredAt": "Yetkazilgan vaqt",
+    "acceptedAt": "Qabul qilingan vaqt",
+    "commentOptional": "Izoh (ixtiyoriy)"
   },
   "courierReports": {
     "title": "Kuryer hisobotlari",
@@ -475,7 +505,19 @@
     "cashSection": "Kuryer kassasi",
     "onCourierHint": "{count} ta buyurtma · eng eskisi {date}",
     "noDebt": "Kuryerda topshirilmagan pul yo‘q",
-    "handedHint": "{count} ta buyurtma · oxirgisi {date}"
+    "handedHint": "{count} ta buyurtma · oxirgisi {date}",
+    "cancelledSum": "Bekor qilingan summa",
+    "handedToCash": "Kassaga topshirilgan",
+    "handoverProgress": "Kassaga topshirish darajasi",
+    "periodsTitle": "Davrlar bo‘yicha",
+    "swipeHint": "Kunlik, oylik va yillik ko‘rinish — suring yoki tugmalarni bosing",
+    "period": {
+      "day": "Kunlik",
+      "month": "Oylik",
+      "year": "Yillik"
+    },
+    "rangeTitle": "Tanlangan davr",
+    "paymentSplit": "To‘lov taqsimoti"
   },
   "saleLogs": {
     "title": "Sotuv loglari",
@@ -630,7 +672,8 @@
       "UNSUPPORTED_MEDIA_TYPE": "Maʼlumot turi qo‘llanmaydi",
       "FILE_TOO_LARGE": "Fayl hajmi juda katta",
       "INTERNAL_ERROR": "Server xatosi"
-    }
+    },
+    "cashAcceptFailed": "Pulni qabul qilib bo‘lmadi"
   },
   "storeHistory": {
     "title": "Kirimlar tarixi",
@@ -646,5 +689,27 @@
       "INCOME": "Kuryerga berildi",
       "RETURN": "Omborga qaytarildi"
     }
+  },
+  "acceptedPayments": {
+    "title": "Qabul qilingan to‘lovlar",
+    "subtitle": "Admin kuryerlardan kassaga qabul qilgan naqd pullar",
+    "exportExcel": "Excel yuklash",
+    "excelTitle": "Admin qabul qilgan to‘lovlar",
+    "allCouriers": "Barcha kuryerlar",
+    "acceptedSum": "Qabul qilingan summa",
+    "ordersCount": "Buyurtmalar soni",
+    "inPeriod": "Tanlangan davrda",
+    "couriersCount": "Kuryerlar",
+    "couriersHint": "Pul topshirgan kuryerlar soni",
+    "list": "To‘lovlar ro‘yxati",
+    "empty": "Tanlangan davrda qabul qilingan to‘lovlar yo‘q"
+  },
+  "periodSwiper": {
+    "day": "Kunlik",
+    "month": "Oylik",
+    "year": "Yillik",
+    "custom": "Qo‘lda kiritilgan oraliq",
+    "current": "Hozirgi davr",
+    "hint": "Suring yoki tugmalarni bosing"
   }
 }

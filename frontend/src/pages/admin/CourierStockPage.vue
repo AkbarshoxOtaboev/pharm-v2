@@ -14,7 +14,7 @@ import DataTable from '@/components/ui/DataTable.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import StatCard from '@/components/ui/StatCard.vue'
 import type { CourierStockResponse, ProductResponse, UserResponse } from '@/types/api'
-import { apiError, money } from '@/utils/format'
+import { apiError, isoDate, money } from '@/utils/format'
 
 const { t } = useI18n()
 const couriers = ref<UserResponse[]>([])
@@ -22,6 +22,7 @@ const products = ref<ProductResponse[]>([])
 const courierId = ref('')
 const stock = ref<CourierStockResponse[]>([])
 const loading = ref(false)
+const exporting = ref(false)
 const error = ref('')
 const message = ref('')
 
@@ -191,6 +192,101 @@ async function doReturn() {
   }
 }
 
+async function exportExcel() {
+  if (!courierId.value) return
+  exporting.value = true
+  error.value = ''
+  try {
+    const [{ default: writeXlsxFile }, res] = await Promise.all([
+      import('write-excel-file/browser'),
+      fetchCourierStock(Number(courierId.value)),
+    ])
+    const rows = (res.data || []).filter((s) => rowTotal(s) > 0)
+    const today = isoDate(new Date())
+    const name = courierName.value || String(courierId.value)
+    const header = (value: string) => ({
+      value,
+      fontWeight: 'bold' as const,
+      backgroundColor: '#E5E7EB',
+      borderStyle: 'thin' as const,
+      align: 'center' as const,
+    })
+    const cell = { borderStyle: 'thin' as const }
+    const qty = (value: number, bold = false) => ({
+      ...cell,
+      value,
+      type: Number,
+      format: '#,##0.##',
+      align: 'center' as const,
+      ...(bold ? { fontWeight: 'bold' as const } : {}),
+    })
+    const sumCell = (value: number, bold = false) => ({
+      ...cell,
+      value,
+      type: Number,
+      format: '#,##0',
+      ...(bold ? { fontWeight: 'bold' as const } : {}),
+    })
+    const sumBy = (pick: (s: CourierStockResponse) => number) =>
+      rows.reduce((acc, s) => acc + pick(s), 0)
+
+    await writeXlsxFile(
+      [
+        [{ value: t('courierStock.excelTitle', { name }), fontWeight: 'bold', fontSize: 14, columnSpan: 8 }, null, null, null, null, null, null, null],
+        [{ value: t('courierStock.excelDate', { date: today }), columnSpan: 8 }, null, null, null, null, null, null, null],
+        [],
+        [
+          header('№'),
+          header(t('courierStock.excelProduct')),
+          header(t('courierStock.onCourier')),
+          header(t('courierStock.inOrders')),
+          header(t('common.total')),
+          header(t('common.unit')),
+          header(t('common.price')),
+          header(t('common.amount')),
+        ],
+        ...rows.map((s, i) => [
+          { ...cell, value: i + 1, type: Number, align: 'center' as const },
+          { ...cell, value: s.productName || t('common.empty') },
+          qty(Number(s.quantity ?? 0)),
+          qty(Number(s.inOrders ?? 0)),
+          qty(rowTotal(s), true),
+          { ...cell, value: enumLabel('unitType', s.unitType, ''), align: 'center' as const },
+          sumCell(Number(s.productPrice ?? 0)),
+          sumCell(rowTotal(s) * Number(s.productPrice ?? 0)),
+        ]),
+        [
+          { ...cell, value: t('common.total'), fontWeight: 'bold', columnSpan: 2 },
+          null,
+          qty(sumBy((s) => Number(s.quantity ?? 0)), true),
+          qty(sumBy((s) => Number(s.inOrders ?? 0)), true),
+          qty(sumBy(rowTotal), true),
+          { ...cell },
+          { ...cell },
+          sumCell(sumBy((s) => rowTotal(s) * Number(s.productPrice ?? 0)), true),
+        ],
+      ],
+      {
+        sheet: t('courierStock.title'),
+        columns: [
+          { width: 6 },
+          { width: 36 },
+          { width: 14 },
+          { width: 14 },
+          { width: 14 },
+          { width: 10 },
+          { width: 14 },
+          { width: 16 },
+        ],
+      },
+    ).toFile(`kuryer_zaxira_${name.replace(/[\\/:*?"<>|\s]+/g, '_')}_${today}.xlsx`)
+  } catch (e) {
+    error.value = apiError(e, 'errors.exportFailed')
+  } finally {
+    exporting.value = false
+  }
+}
+
 onMounted(async () => {
   try {
     await loadCouriersAndProducts()
@@ -204,6 +300,10 @@ onMounted(async () => {
   <div>
     <PageHeader :title="t('courierStock.title')" :subtitle="t('courierStock.subtitle')">
       <template #actions>
+        <AppButton variant="success" :loading="exporting" :disabled="!courierId" @click="exportExcel">
+          <AppIcon v-if="!exporting" name="download" class="size-4.5" />
+          {{ t('courierStock.exportExcel') }}
+        </AppButton>
         <AppButton :disabled="!courierId" @click="openTransfer">
           <AppIcon name="send" class="size-4.5" />
           {{ t('courierStock.giveToCourier') }}

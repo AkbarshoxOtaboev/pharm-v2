@@ -8,4 +8,5 @@ public interface StoreService {
     List<StoreResponse> findAll();
     void updateArrivalProduct(Long id, StoreDTO dto);
     StoreStatisticsResponse getStoreStatistics();
+    List<StockReportResponse> getStockReport();
 }

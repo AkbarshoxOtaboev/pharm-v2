@@ -30,7 +30,8 @@
     "saleLogs": "Журнал продаж",
     "profile": "Профиль",
     "storeHistory": "История прихода",
-    "courierTransfers": "История трансферов"
+    "courierTransfers": "История трансферов",
+    "acceptedPayments": "Принятые платежи"
   },
   "common": {
     "home": "Главная",
@@ -402,7 +403,15 @@
     "arrival": "Приход",
     "arrivalTitle": "Приход — {name}",
     "history": "История прихода",
-    "historyEmpty": "История пуста"
+    "historyEmpty": "История пуста",
+    "exportExcel": "Скачать Excel",
+    "excelTitle": "Остатки склада",
+    "excelProduct": "Название товара",
+    "excelDate": "Дата: {date}",
+    "inStore": "На складе",
+    "inCourier": "У курьера",
+    "inOrders": "В заказах",
+    "grandTotal": "Всего"
   },
   "courierStock": {
     "title": "Запас курьера",
@@ -437,7 +446,11 @@
     "onCourier": "У курьера",
     "afterTransfer": "После: на складе {store}, у курьера {courier}",
     "afterReturn": "После возврата у курьера останется {qty}",
-    "returnAll": "Вернуть всё"
+    "returnAll": "Вернуть всё",
+    "exportExcel": "Скачать Excel",
+    "excelTitle": "Запас курьера — {name}",
+    "excelDate": "Дата: {date}",
+    "excelProduct": "Название товара"
   },
   "cash": {
     "title": "Касса",
@@ -455,7 +468,24 @@
     "receivedSum": "Принятая сумма",
     "exportExcel": "Скачать Excel",
     "excelTitle": "Касса — деньги, принятые по дням",
-    "excelPeriod": "Период: {period}"
+    "excelPeriod": "Период: {period}",
+    "couriersTitle": "Касса курьеров",
+    "couriersHint": "Курьер сдаёт в кассу наличные, полученные за доставленные заказы. После приёма денег записи помечаются как «сданные».",
+    "couriersEmpty": "У курьеров нет денег",
+    "unhandedOrders": "Несданные заказы",
+    "since": "с {date}",
+    "lastHanded": "Последняя сдача",
+    "entries": "Заказы",
+    "acceptAll": "Принять всё",
+    "accept": "Принять",
+    "acceptTitle": "Приём денег",
+    "acceptConfirm": "В кассу будет принято {sum} сум наличными от курьера {name} по {count} заказам.",
+    "acceptOk": "{name}: в кассу принято {sum} сум",
+    "entriesTitle": "Несданные заказы — {name}",
+    "entriesEmpty": "Несданных заказов нет",
+    "deliveredAt": "Время доставки",
+    "acceptedAt": "Время приёма",
+    "commentOptional": "Комментарий (необязательно)"
   },
   "courierReports": {
     "title": "Отчёты по курьерам",
@@ -475,7 +505,19 @@
     "cashSection": "Касса курьера",
     "onCourierHint": "заказов: {count} · самый старый {date}",
     "noDebt": "У курьера нет несданных денег",
-    "handedHint": "заказов: {count} · последний {date}"
+    "handedHint": "заказов: {count} · последний {date}",
+    "cancelledSum": "Сумма отмен",
+    "handedToCash": "Сдано в кассу",
+    "handoverProgress": "Доля сданных денег",
+    "periodsTitle": "По периодам",
+    "swipeHint": "Дневной, месячный и годовой вид — листайте или нажимайте кнопки",
+    "period": {
+      "day": "День",
+      "month": "Месяц",
+      "year": "Год"
+    },
+    "rangeTitle": "Выбранный период",
+    "paymentSplit": "Распределение оплат"
   },
   "saleLogs": {
     "title": "Журнал продаж",
@@ -630,7 +672,8 @@
       "UNSUPPORTED_MEDIA_TYPE": "Тип данных не поддерживается",
       "FILE_TOO_LARGE": "Файл слишком большой",
       "INTERNAL_ERROR": "Ошибка сервера"
-    }
+    },
+    "cashAcceptFailed": "Не удалось принять деньги"
   },
   "storeHistory": {
     "title": "История прихода",
@@ -646,5 +689,27 @@
       "INCOME": "Выдано курьеру",
       "RETURN": "Возврат на склад"
     }
+  },
+  "acceptedPayments": {
+    "title": "Принятые платежи",
+    "subtitle": "Наличные, которые админ принял от курьеров в кассу",
+    "exportExcel": "Скачать Excel",
+    "excelTitle": "Платежи, принятые админом",
+    "allCouriers": "Все курьеры",
+    "acceptedSum": "Принятая сумма",
+    "ordersCount": "Количество заказов",
+    "inPeriod": "За выбранный период",
+    "couriersCount": "Курьеры",
+    "couriersHint": "Курьеры, сдавшие деньги",
+    "list": "Список платежей",
+    "empty": "За выбранный период принятых платежей нет"
+  },
+  "periodSwiper": {
+    "day": "День",
+    "month": "Месяц",
+    "year": "Год",
+    "custom": "Свой диапазон",
+    "current": "Текущий период",
+    "hint": "Листайте или нажимайте кнопки"
   }
 }
