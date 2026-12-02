@@ -101,13 +101,9 @@ public class OrderExportService {
             target.merge(col.column(), qty, BigDecimal::add);
         }
 
-        String specialist = "";
-        if (order.getUser() != null) {
-            String full = nullToEmpty(order.getUser().getFullName());
-            specialist = order.getUser().getId() != null
-                    ? order.getUser().getId() + " " + full
-                    : full;
-        }
+        String district = order.getDistrict() != null ? nullToEmpty(order.getDistrict().getName()) : "";
+        Long specialistId = order.getUser() != null ? order.getUser().getId() : null;
+        String specialist = order.getUser() != null ? nullToEmpty(order.getUser().getFullName()) : "";
 
         return new OrderExportRow(
                 name,
@@ -117,6 +113,8 @@ public class OrderExportService {
                 items,
                 gifts,
                 nullToEmpty(order.getOrientations()),
+                district.trim(),
+                specialistId,
                 specialist.trim()
         );
     }

@@ -539,7 +539,10 @@
     "orderTotal": "Buyurtma summasi",
     "exportExcel": "Excel yuklash",
     "excelTitle": "Sotuv loglari",
-    "excelPeriod": "Davr: {period}"
+    "excelPeriod": "Davr: {period}",
+    "bonusFilter": "Bonus turi",
+    "bonusOnly": "Faqat bonus",
+    "withoutBonus": "Bonussiz"
   },
   "profile": {
     "title": "Profil",

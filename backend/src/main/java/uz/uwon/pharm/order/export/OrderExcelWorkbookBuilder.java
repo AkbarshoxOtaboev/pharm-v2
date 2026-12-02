@@ -64,7 +64,7 @@ public final class OrderExcelWorkbookBuilder {
         Row row = sheet.createRow(0);
         row.setHeightInPoints(36f);
 
-        for (int c = 0; c <= 29; c++) {
+        for (int c = 0; c <= 31; c++) {
             Cell cell = row.createCell(c);
             cell.setCellStyle(styles.titleBlue);
         }
@@ -133,10 +133,16 @@ public final class OrderExcelWorkbookBuilder {
         Cell note = row.createCell(27);
         note.setCellValue("Изоҳ");
         note.setCellStyle(styles.headerBlueVertical);
-        Cell spec = row.createCell(28);
+        Cell dist = row.createCell(28);
+        dist.setCellValue("Туман");
+        dist.setCellStyle(styles.headerBlueVertical);
+        Cell specId = row.createCell(29);
+        specId.setCellValue("Мутахассис ID");
+        specId.setCellStyle(styles.headerBlueVertical);
+        Cell spec = row.createCell(30);
         spec.setCellValue("Мутахассис");
         spec.setCellStyle(styles.headerBlueVertical);
-        Cell order = row.createCell(29);
+        Cell order = row.createCell(31);
         order.setCellValue("Заказ");
         order.setCellStyle(styles.headerBlueVertical);
     }
@@ -234,13 +240,23 @@ public final class OrderExcelWorkbookBuilder {
         note.setCellValue(blank ? "" : nullToEmpty(data.note()));
         note.setCellStyle(styles.bodyCenter);
 
-        Cell spec = row.createCell(28);
+        Cell dist = row.createCell(28);
+        dist.setCellValue(blank ? "" : nullToEmpty(data.district()));
+        dist.setCellStyle(styles.bodyCenter);
+
+        Cell specId = row.createCell(29);
+        if (!blank && data.specialistId() != null) {
+            specId.setCellValue(data.specialistId());
+        }
+        specId.setCellStyle(styles.bodyCenter);
+
+        Cell spec = row.createCell(30);
         spec.setCellValue(blank ? "" : nullToEmpty(data.specialist()));
         spec.setCellStyle(styles.bodyCenter);
 
-        Cell ad = row.createCell(29);
-        ad.setCellFormula(buildOrderFormula(products, excelRow));
-        ad.setCellStyle(styles.bodyOrderSum);
+        Cell af = row.createCell(31);
+        af.setCellFormula(buildOrderFormula(products, excelRow));
+        af.setCellStyle(styles.bodyOrderSum);
     }
 
     private static String buildOrderFormula(List<OrderExportProperties.ProductColumn> products, int excelRow) {
@@ -266,7 +282,7 @@ public final class OrderExcelWorkbookBuilder {
         int first = dataStart + 1;
         int last = dataEnd + 1;
 
-        for (int c = 0; c <= 29; c++) {
+        for (int c = 0; c <= 31; c++) {
             row.createCell(c).setCellStyle(styles.bodyCenter);
         }
 
@@ -279,15 +295,15 @@ public final class OrderExcelWorkbookBuilder {
             cell.setCellStyle(gift ? styles.totalGift : styles.totalBlue);
         }
 
-        Cell label = row.getCell(27);
+        Cell label = row.getCell(29);
         label.setCellValue("ИТОГ:");
         label.setCellStyle(styles.totalBlueBold);
 
-        sheet.addMergedRegion(new CellRangeAddress(totalRow, totalRow, 28, 29));
-        Cell sum = row.getCell(28);
-        sum.setCellFormula("SUBTOTAL(9,AD" + first + ":AD" + last + ")");
+        sheet.addMergedRegion(new CellRangeAddress(totalRow, totalRow, 30, 31));
+        Cell sum = row.getCell(30);
+        sum.setCellFormula("SUBTOTAL(9,AF" + first + ":AF" + last + ")");
         sum.setCellStyle(styles.totalSum);
-        row.getCell(29).setCellStyle(styles.totalSum);
+        row.getCell(31).setCellStyle(styles.totalSum);
     }
 
     private static void applyColumnWidths(XSSFSheet sheet) {
@@ -298,8 +314,10 @@ public final class OrderExcelWorkbookBuilder {
         for (int c = 4; c <= 13; c++) sheet.setColumnWidth(c, chars(5.7));
         for (int c = 16; c <= 23; c++) sheet.setColumnWidth(c, chars(5.7));
         sheet.setColumnWidth(27, chars(15.7));
-        sheet.setColumnWidth(28, chars(20.7));
-        sheet.setColumnWidth(29, chars(20.7));
+        sheet.setColumnWidth(28, chars(18.0));
+        sheet.setColumnWidth(29, chars(10.0));
+        sheet.setColumnWidth(30, chars(20.7));
+        sheet.setColumnWidth(31, chars(20.7));
     }
 
     private static void hideReserveColumns(XSSFSheet sheet) {
@@ -353,7 +371,7 @@ public final class OrderExcelWorkbookBuilder {
         ps.setFitWidth((short) 1);
         ps.setFitHeight((short) 0);
         sheet.setFitToPage(true);
-        wb.setPrintArea(wb.getSheetIndex(sheet), 0, 29, 0, lastRow);
+        wb.setPrintArea(wb.getSheetIndex(sheet), 0, 31, 0, lastRow);
         sheet.setMargin(Sheet.LeftMargin, 0.2);
         sheet.setMargin(Sheet.RightMargin, 0.2);
         sheet.setMargin(Sheet.TopMargin, 0.4);

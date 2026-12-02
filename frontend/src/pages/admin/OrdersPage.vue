@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Swal from 'sweetalert2'
 import { enumLabel } from '@/i18n'
@@ -42,6 +42,66 @@ const PAGE_SIZES = [50, 100, 150, 200] as const
 function isStatusLocked(status?: string | null) {
   return LOCKED_STATUSES.includes((status || '').toUpperCase() as OrderStatus)
 }
+
+function splitDateTime(v?: string | null) {
+  const formatted = dateTime(v)
+  if (!formatted) return null
+  const [date, time] = formatted.split(' ')
+  return { date, time: time || '' }
+}
+
+const openMenuOrderId = ref<number | null>(null)
+const menuPos = ref({ top: 0, left: 0 })
+
+function closeRowMenu() {
+  openMenuOrderId.value = null
+}
+
+function toggleRowMenu(orderId: number, event: MouseEvent) {
+  if (openMenuOrderId.value === orderId) {
+    closeRowMenu()
+    return
+  }
+  const btn = event.currentTarget as HTMLElement | null
+  if (!btn) return
+  const rect = btn.getBoundingClientRect()
+  const menuWidth = 192
+  const menuHeight = 136
+  const spaceBelow = window.innerHeight - rect.bottom
+  const top = spaceBelow < menuHeight + 12 ? Math.max(8, rect.top - menuHeight - 6) : rect.bottom + 6
+  const left = Math.min(
+    window.innerWidth - menuWidth - 8,
+    Math.max(8, rect.right - menuWidth),
+  )
+  menuPos.value = { top, left }
+  openMenuOrderId.value = orderId
+}
+
+function handleGlobalKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape') closeRowMenu()
+}
+
+function handleGlobalClick(e: MouseEvent) {
+  const target = e.target as HTMLElement | null
+  if (target?.closest('[data-order-action-menu]') || target?.closest('[data-order-action-trigger]')) {
+    return
+  }
+  closeRowMenu()
+}
+
+onMounted(() => {
+  window.addEventListener('click', handleGlobalClick)
+  window.addEventListener('keydown', handleGlobalKeydown)
+  window.addEventListener('scroll', closeRowMenu, true)
+  window.addEventListener('resize', closeRowMenu)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('click', handleGlobalClick)
+  window.removeEventListener('keydown', handleGlobalKeydown)
+  window.removeEventListener('scroll', closeRowMenu, true)
+  window.removeEventListener('resize', closeRowMenu)
+})
 
 function toIsoDate(d: Date) {
   const y = d.getFullYear()
@@ -578,19 +638,25 @@ onMounted(async () => {
         <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.id') }}</th>
         <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.customer') }}</th>
         <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.phone') }}</th>
-        <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('locations.place') }}</th>
+        <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('locations.region') }} / {{ t('locations.place') }}</th>
         <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.status') }}</th>
         <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.amount') }}</th>
         <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.courier') }}</th>
         <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.createdAt') }}</th>
         <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.updatedAt') }}</th>
-        <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.actions') }}</th>
+        <th class="px-5 py-3 text-right text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.actions') }}</th>
       </template>
       <tr v-for="o in orders" :key="o.id">
         <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ o.id }}</td>
         <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ o.customerName || t('common.empty') }}</td>
         <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ o.customerPhone || t('common.empty') }}</td>
-        <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ o.districtName || t('common.empty') }}</td>
+        <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">
+          <div v-if="o.regionName || o.districtName" class="flex flex-col leading-snug">
+            <span v-if="o.regionName" class="font-medium text-gray-800 dark:text-white/90">{{ o.regionName }}</span>
+            <span v-if="o.districtName" class="text-theme-xs text-gray-500 dark:text-gray-400">{{ o.districtName }}</span>
+          </div>
+          <span v-else>{{ t('common.empty') }}</span>
+        </td>
         <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">
           <select
             class="h-9 min-w-36 rounded-lg border px-2.5 text-theme-sm font-medium shadow-theme-xs focus:outline-hidden focus:ring-3 disabled:cursor-not-allowed disabled:opacity-80"
@@ -604,48 +670,82 @@ onMounted(async () => {
         </td>
         <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ money(o.totalSum) }}</td>
         <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ o.courierName || t('common.empty') }}</td>
-        <td class="whitespace-nowrap px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ dateTime(o.createdAt) || t('common.empty') }}</td>
-        <td class="whitespace-nowrap px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ dateTime(o.updatedAt) || t('common.empty') }}</td>
-        <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">
-          <div class="flex items-center gap-1.5">
-            <button
-              type="button"
-              class="inline-flex size-9 items-center justify-center rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5"
-              :title="t('orders.printOne')"
-              :disabled="printingId === o.id"
-              @click="printOne(o.id)"
-            >
-              <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                <path d="M6 9V3h12v6" stroke-linejoin="round" />
-                <path d="M6 18H4.5A1.5 1.5 0 0 1 3 16.5v-5A1.5 1.5 0 0 1 4.5 10h15a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5H18" stroke-linejoin="round" />
-                <path d="M6 14h12v7H6v-7Z" stroke-linejoin="round" />
-              </svg>
-            </button>
-            <button
-              type="button"
-              class="inline-flex size-9 items-center justify-center rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5"
-              :title="t('common.view')"
-              @click="openDetail(o.id)"
-            >
-              <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
-                <circle cx="12" cy="12" r="3" />
-              </svg>
-            </button>
-            <button
-              type="button"
-              class="inline-flex size-9 items-center justify-center rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5"
-              :title="t('common.comment')"
-              @click="openComments(o.id)"
-            >
-              <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                <path d="M21 12a8 8 0 0 1-8 8H7l-4 3V12a8 8 0 1 1 18 0Z" stroke-linejoin="round" />
-              </svg>
-            </button>
+        <td class="whitespace-nowrap px-5 py-3 tabular-nums" :title="dateTime(o.createdAt) || undefined">
+          <div v-if="splitDateTime(o.createdAt)" class="flex flex-col leading-snug">
+            <span class="text-theme-sm font-medium text-gray-800 dark:text-white/90">{{ splitDateTime(o.createdAt)?.date }}</span>
+            <span v-if="splitDateTime(o.createdAt)?.time" class="text-theme-xs text-gray-500 dark:text-gray-400">{{ splitDateTime(o.createdAt)?.time }}</span>
           </div>
+          <span v-else class="text-theme-sm text-gray-400 dark:text-gray-500">{{ t('common.empty') }}</span>
+        </td>
+        <td class="whitespace-nowrap px-5 py-3 tabular-nums" :title="dateTime(o.updatedAt) || undefined">
+          <div v-if="splitDateTime(o.updatedAt)" class="flex flex-col leading-snug">
+            <span class="text-theme-sm font-medium text-gray-800 dark:text-white/90">{{ splitDateTime(o.updatedAt)?.date }}</span>
+            <span v-if="splitDateTime(o.updatedAt)?.time" class="text-theme-xs text-gray-500 dark:text-gray-400">{{ splitDateTime(o.updatedAt)?.time }}</span>
+          </div>
+          <span v-else class="text-theme-sm text-gray-400 dark:text-gray-500">{{ t('common.empty') }}</span>
+        </td>
+        <td class="px-5 py-3 text-right text-theme-sm text-gray-700 dark:text-gray-300">
+          <button
+            type="button"
+            data-order-action-trigger
+            class="inline-flex size-9 items-center justify-center rounded-lg border border-gray-200 text-gray-600 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5"
+            :aria-expanded="openMenuOrderId === o.id"
+            :title="t('common.actions')"
+            @click.stop="toggleRowMenu(o.id, $event)"
+          >
+            <svg class="size-5" viewBox="0 0 24 24" fill="currentColor">
+              <circle cx="12" cy="5" r="1.75" />
+              <circle cx="12" cy="12" r="1.75" />
+              <circle cx="12" cy="19" r="1.75" />
+            </svg>
+          </button>
         </td>
       </tr>
     </DataTable>
+
+    <Teleport to="body">
+      <div
+        v-if="openMenuOrderId !== null"
+        data-order-action-menu
+        class="fixed z-50 w-48 rounded-xl border border-gray-200 bg-white p-1.5 shadow-lg dark:border-gray-700 dark:bg-gray-900"
+        :style="{ top: `${menuPos.top}px`, left: `${menuPos.left}px` }"
+      >
+        <button
+          type="button"
+          class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-theme-sm text-gray-700 transition hover:bg-gray-100 disabled:opacity-50 dark:text-gray-200 dark:hover:bg-white/5"
+          :disabled="printingId === openMenuOrderId"
+          @click="printOne(openMenuOrderId); closeRowMenu()"
+        >
+          <svg class="size-4 shrink-0 text-gray-500 dark:text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M6 9V3h12v6" stroke-linejoin="round" />
+            <path d="M6 18H4.5A1.5 1.5 0 0 1 3 16.5v-5A1.5 1.5 0 0 1 4.5 10h15a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5H18" stroke-linejoin="round" />
+            <path d="M6 14h12v7H6v-7Z" stroke-linejoin="round" />
+          </svg>
+          <span>{{ t('orders.printOne') }}</span>
+        </button>
+        <button
+          type="button"
+          class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-theme-sm text-gray-700 transition hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-white/5"
+          @click="openDetail(openMenuOrderId); closeRowMenu()"
+        >
+          <svg class="size-4 shrink-0 text-gray-500 dark:text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+          <span>{{ t('common.view') }}</span>
+        </button>
+        <button
+          type="button"
+          class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-theme-sm text-gray-700 transition hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-white/5"
+          @click="openComments(openMenuOrderId); closeRowMenu()"
+        >
+          <svg class="size-4 shrink-0 text-gray-500 dark:text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M21 12a8 8 0 0 1-8 8H7l-4 3V12a8 8 0 1 1 18 0Z" stroke-linejoin="round" />
+          </svg>
+          <span>{{ t('common.comment') }}</span>
+        </button>
+      </div>
+    </Teleport>
 
     <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
       <p class="text-theme-sm text-gray-500 dark:text-gray-400">{{ t('common.total') }}: {{ totalElements }}</p>

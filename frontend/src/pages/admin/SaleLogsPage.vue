@@ -2,14 +2,17 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { fetchCategories } from '@/api/categories.api'
 import { fetchSaleLogs } from '@/api/saleLogs.api'
 import AppBadge from '@/components/ui/AppBadge.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import AppInput from '@/components/ui/AppInput.vue'
+import AppModal from '@/components/ui/AppModal.vue'
+import AppSelect from '@/components/ui/AppSelect.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import StatCard from '@/components/ui/StatCard.vue'
-import type { SaleLogResponse } from '@/types/api'
+import type { CategoryResponse, SaleLogResponse } from '@/types/api'
 import { apiError, dateTime, isoDate, money } from '@/utils/format'
 import { formatUzPhone } from '@/utils/phone'
 
@@ -46,10 +49,21 @@ const REFRESH_MS = 30_000
 
 const { t } = useI18n()
 const logs = ref<SaleLogResponse[]>([])
+const categories = ref<CategoryResponse[]>([])
 const loading = ref(false)
 const exporting = ref(false)
 const error = ref('')
 const updatedAt = ref<Date | null>(null)
+
+const excelOpen = ref(false)
+const excelCategoryId = ref('')
+const excelFrom = ref('')
+const excelTo = ref('')
+const excelBonusMode = ref<'all' | 'bonus' | 'paid'>('all')
+const excelError = ref('')
+const excelRangeInvalid = computed(() =>
+  Boolean(excelFrom.value && excelTo.value && excelFrom.value > excelTo.value),
+)
 
 const monthStart = () => {
   const now = new Date()
@@ -153,24 +167,56 @@ function groupSaleLogs(rows: SaleLogResponse[]): OrderSaleGroup[] {
   return Array.from(map.values())
 }
 
+function openExcelModal() {
+  excelError.value = ''
+  excelFrom.value = from.value
+  excelTo.value = to.value
+  excelCategoryId.value = ''
+  excelBonusMode.value = 'all'
+  excelOpen.value = true
+}
+
 async function exportExcel() {
-  if (rangeInvalid.value) {
-    error.value = t('errors.dateRangeInvalid')
+  if (excelRangeInvalid.value) {
+    excelError.value = t('errors.dateRangeInvalid')
     return
   }
   exporting.value = true
-  error.value = ''
+  excelError.value = ''
   try {
     const [{ default: writeXlsxFile }, res] = await Promise.all([
       import('write-excel-file/browser'),
       fetchSaleLogs({
-        from: from.value || undefined,
-        to: to.value || undefined,
+        from: excelFrom.value || undefined,
+        to: excelTo.value || undefined,
       }),
     ])
-    const rows = res.data || []
+    let rows = res.data || []
+    if (excelCategoryId.value) {
+      const catId = Number(excelCategoryId.value)
+      rows = rows.filter((r) => Number(r.categoryId) === catId)
+    }
+    if (excelBonusMode.value === 'bonus') {
+      rows = rows.filter((r) => Boolean(r.isBonus))
+    } else if (excelBonusMode.value === 'paid') {
+      rows = rows.filter((r) => !r.isBonus)
+    }
+    if (!rows.length) {
+      excelError.value = t('saleLogs.notFound')
+      return
+    }
     const groups = groupSaleLogs(rows)
-    const period = `${dateTime(from.value) || '…'} — ${dateTime(to.value) || '…'}`
+    const period = `${dateTime(excelFrom.value) || '…'} — ${dateTime(excelTo.value) || '…'}`
+    const selectedCategory = excelCategoryId.value
+      ? categories.value.find((c) => String(c.id) === excelCategoryId.value)?.name || ''
+      : t('common.all')
+    const bonusLabel =
+      excelBonusMode.value === 'bonus'
+        ? t('saleLogs.bonusOnly')
+        : excelBonusMode.value === 'paid'
+          ? t('saleLogs.withoutBonus')
+          : t('common.all')
+    const filterSummary = `${t('saleLogs.excelPeriod', { period })} | ${t('common.category')}: ${selectedCategory} | ${t('common.bonus')}: ${bonusLabel}`
     const excelPaidSum = groups.reduce((s, g) => s + g.paidSum, 0)
     const excelBonusSum = groups.reduce((s, g) => s + g.bonusSum, 0)
     const excelGrandTotal = excelPaidSum + excelBonusSum
@@ -234,7 +280,7 @@ async function exportExcel() {
     await writeXlsxFile(
       [
         [{ value: t('saleLogs.excelTitle'), fontWeight: 'bold', fontSize: 14, columnSpan: 10 }, ...Array(9).fill(null)],
-        [{ value: t('saleLogs.excelPeriod', { period }), columnSpan: 10 }, ...Array(9).fill(null)],
+        [{ value: filterSummary, columnSpan: 10 }, ...Array(9).fill(null)],
         [],
         [
           header('№'),
@@ -278,9 +324,10 @@ async function exportExcel() {
           { width: 10 },
         ],
       },
-    ).toFile(`sotuv_loglari_${from.value || 'all'}_${to.value || 'all'}.xlsx`)
+    ).toFile(`sotuv_loglari_${excelFrom.value || 'all'}_${excelTo.value || 'all'}.xlsx`)
+    excelOpen.value = false
   } catch (e) {
-    error.value = apiError(e, 'errors.exportFailed')
+    excelError.value = apiError(e, 'errors.exportFailed')
   } finally {
     exporting.value = false
   }
@@ -304,6 +351,11 @@ function tick() {
 
 onMounted(() => {
   void load()
+  void fetchCategories(true)
+    .then((res) => {
+      categories.value = res.data || []
+    })
+    .catch(() => {})
   timer = setInterval(tick, REFRESH_MS)
 })
 onBeforeUnmount(() => clearInterval(timer))
@@ -319,8 +371,8 @@ const updatedLabel = computed(() =>
   <div>
     <PageHeader :title="t('saleLogs.title')" :subtitle="t('saleLogs.subtitle')">
       <template #actions>
-        <AppButton variant="success" :loading="exporting" :disabled="rangeInvalid || !logs.length" @click="exportExcel">
-          <AppIcon v-if="!exporting" name="download" class="size-4.5" />
+        <AppButton variant="success" @click="openExcelModal">
+          <AppIcon name="download" class="size-4.5" />
           {{ t('saleLogs.exportExcel') }}
         </AppButton>
       </template>
@@ -469,5 +521,45 @@ const updatedLabel = computed(() =>
         </div>
       </article>
     </div>
+
+    <AppModal :open="excelOpen" :title="t('saleLogs.exportExcel')" @close="excelOpen = false">
+      <div class="space-y-4">
+        <div class="grid gap-3 sm:grid-cols-2">
+          <AppInput v-model="excelFrom" :label="t('common.from')" type="date" />
+          <AppInput v-model="excelTo" :label="t('common.to')" type="date" />
+        </div>
+
+        <AppSelect v-model="excelCategoryId" :label="t('common.category')">
+          <option value="">{{ t('common.all') }}</option>
+          <option v-for="c in categories" :key="c.id" :value="String(c.id)">{{ c.name }}</option>
+        </AppSelect>
+
+        <AppSelect v-model="excelBonusMode" :label="t('saleLogs.bonusFilter')">
+          <option value="all">{{ t('common.all') }}</option>
+          <option value="paid">{{ t('saleLogs.withoutBonus') }}</option>
+          <option value="bonus">{{ t('saleLogs.bonusOnly') }}</option>
+        </AppSelect>
+
+        <div
+          v-if="excelError"
+          class="rounded-lg border border-error-200 bg-error-50 px-3 py-2 text-theme-sm text-error-700 dark:border-error-500/30 dark:bg-error-500/10 dark:text-error-400"
+        >
+          {{ excelError }}
+        </div>
+      </div>
+
+      <template #footer>
+        <AppButton variant="secondary" @click="excelOpen = false">{{ t('common.cancel') }}</AppButton>
+        <AppButton
+          variant="success"
+          :loading="exporting"
+          :disabled="excelRangeInvalid"
+          @click="exportExcel"
+        >
+          <AppIcon v-if="!exporting" name="download" class="size-4.5" />
+          {{ t('saleLogs.exportExcel') }}
+        </AppButton>
+      </template>
+    </AppModal>
   </div>
 </template>

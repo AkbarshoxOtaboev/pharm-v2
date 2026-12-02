@@ -539,7 +539,10 @@
     "orderTotal": "Буюртма суммаси",
     "exportExcel": "Excel юклаш",
     "excelTitle": "Сотув логлари",
-    "excelPeriod": "Давр: {period}"
+    "excelPeriod": "Давр: {period}",
+    "bonusFilter": "Бонус тури",
+    "bonusOnly": "Фақат бонус",
+    "withoutBonus": "Бонуссиз"
   },
   "profile": {
     "title": "Профил",

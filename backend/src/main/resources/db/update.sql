@@ -57,3 +57,39 @@ WHERE r.name = 'Xorazm viloyati'
       SELECT 1 FROM districts x
       WHERE x.region_id = r.id AND x.name = d.name AND x.status = 'ACTIVE'
   );
+
+INSERT INTO regions (name, status)
+SELECT 'Qoraqalpog‘iston Respublikasi', 'ACTIVE'
+WHERE NOT EXISTS (
+    SELECT 1 FROM regions WHERE name = 'Qoraqalpog‘iston Respublikasi' AND status = 'ACTIVE'
+);
+
+INSERT INTO districts (name, region_id, status)
+SELECT d.name, r.id, 'ACTIVE'
+FROM regions r
+CROSS JOIN (
+    VALUES
+        ('Nukus shahri'),
+        ('Amudaryo tumani'),
+        ('Beruniy tumani'),
+        ('Bo‘zatov tumani'),
+        ('Chimboy tumani'),
+        ('Ellikqal‘a tumani'),
+        ('Kegeyli tumani'),
+        ('Mo‘ynoq tumani'),
+        ('Nukus tumani'),
+        ('Qanliko‘l tumani'),
+        ('Qorao‘zak tumani'),
+        ('Qo‘ng‘irot tumani'),
+        ('Shumanay tumani'),
+        ('Taxiatosh tumani'),
+        ('Taxtako‘pir tumani'),
+        ('To‘rtko‘l tumani'),
+        ('Xo‘jayli tumani')
+) AS d(name)
+WHERE r.name = 'Qoraqalpog‘iston Respublikasi'
+  AND r.status = 'ACTIVE'
+  AND NOT EXISTS (
+      SELECT 1 FROM districts x
+      WHERE x.region_id = r.id AND x.name = d.name AND x.status = 'ACTIVE'
+  );

@@ -539,7 +539,10 @@
     "orderTotal": "Сумма заказа",
     "exportExcel": "Скачать Excel",
     "excelTitle": "Журнал продаж",
-    "excelPeriod": "Период: {period}"
+    "excelPeriod": "Период: {period}",
+    "bonusFilter": "Тип бонуса",
+    "bonusOnly": "Только бонус",
+    "withoutBonus": "Без бонуса"
   },
   "profile": {
     "title": "Профиль",

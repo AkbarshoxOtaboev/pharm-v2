@@ -1,6 +1,6 @@
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:5432/velto_db
+    url: jdbc:postgresql://localhost:5432/veltodb
     username: postgres
     password: postgres
     driver-class-name: org.postgresql.Driver
@@ -23,11 +23,6 @@ spring:
     redis:
       host: localhost
       port: 6379
-  autoconfigure:
-    # Redis majburiy emas — TokenBlacklist in-memory fallback ishlatadi
-    exclude:
-      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
-      - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
 
 server:
   port: 8080

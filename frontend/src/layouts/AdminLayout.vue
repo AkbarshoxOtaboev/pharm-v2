@@ -92,23 +92,66 @@ onMounted(() => {
         collapsed ? 'w-[90px]' : 'w-[290px]',
       ]"
     >
-      <div class="flex items-center justify-between pt-8 pb-7">
-        <RouterLink to="/admin/dashboard" class="flex items-center gap-2">
+      <div
+        class="flex transition-all duration-300"
+        :class="collapsed ? 'flex-col items-center gap-3 pt-6 pb-5' : 'items-center justify-between gap-2 pt-6 pb-6'"
+      >
+        <RouterLink
+          to="/admin/dashboard"
+          class="group flex min-w-0 items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40"
+          :title="t('app.name')"
+          :aria-label="t('app.name')"
+        >
           <span
-            class="flex size-10 items-center justify-center rounded-xl bg-brand-500 text-sm font-bold text-white"
+            class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-500 text-base font-bold text-white shadow-theme-xs transition group-hover:bg-brand-600"
           >
             P
           </span>
-          <span v-if="!collapsed" class="text-xl font-bold tracking-wide text-gray-800 dark:text-white/90">
+          <span
+            v-if="!collapsed"
+            class="truncate text-xl font-bold tracking-wide text-gray-800 dark:text-white/90"
+          >
             {{ t('app.name') }}
           </span>
         </RouterLink>
         <button
-          class="hidden rounded-lg p-2 text-gray-500 hover:bg-gray-100 xl:inline-flex dark:text-gray-400 dark:hover:bg-white/5"
+          class="hidden size-10 shrink-0 items-center justify-center rounded-xl border border-gray-200/80 text-gray-500 transition hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 xl:inline-flex dark:border-gray-800 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-gray-200"
           type="button"
+          :aria-expanded="!collapsed"
+          :aria-label="collapsed ? 'Expand sidebar' : 'Collapse sidebar'"
+          :title="collapsed ? 'Expand sidebar' : 'Collapse sidebar'"
           @click="collapsed = !collapsed"
         >
-          ☰
+          <svg
+            v-if="collapsed"
+            class="size-5"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="3" y="4" width="18" height="16" rx="2" />
+            <path d="M9 4v16" />
+            <path d="M13 10l2 2-2 2" />
+          </svg>
+          <svg
+            v-else
+            class="size-5"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="3" y="4" width="18" height="16" rx="2" />
+            <path d="M9 4v16" />
+            <path d="M15 10l-2 2 2 2" />
+          </svg>
         </button>
       </div>
 
