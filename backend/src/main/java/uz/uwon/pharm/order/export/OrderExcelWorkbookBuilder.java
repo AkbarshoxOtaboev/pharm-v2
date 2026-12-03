@@ -64,7 +64,7 @@ public final class OrderExcelWorkbookBuilder {
         Row row = sheet.createRow(0);
         row.setHeightInPoints(36f);
 
-        for (int c = 0; c <= 31; c++) {
+        for (int c = 0; c <= 30; c++) {
             Cell cell = row.createCell(c);
             cell.setCellStyle(styles.titleBlue);
         }
@@ -136,13 +136,10 @@ public final class OrderExcelWorkbookBuilder {
         Cell dist = row.createCell(28);
         dist.setCellValue("Туман");
         dist.setCellStyle(styles.headerBlueVertical);
-        Cell specId = row.createCell(29);
-        specId.setCellValue("Мутахассис ID");
-        specId.setCellStyle(styles.headerBlueVertical);
-        Cell spec = row.createCell(30);
+        Cell spec = row.createCell(29);
         spec.setCellValue("Мутахассис");
         spec.setCellStyle(styles.headerBlueVertical);
-        Cell order = row.createCell(31);
+        Cell order = row.createCell(30);
         order.setCellValue("Заказ");
         order.setCellStyle(styles.headerBlueVertical);
     }
@@ -244,19 +241,13 @@ public final class OrderExcelWorkbookBuilder {
         dist.setCellValue(blank ? "" : nullToEmpty(data.district()));
         dist.setCellStyle(styles.bodyCenter);
 
-        Cell specId = row.createCell(29);
-        if (!blank && data.specialistId() != null) {
-            specId.setCellValue(data.specialistId());
-        }
-        specId.setCellStyle(styles.bodyCenter);
-
-        Cell spec = row.createCell(30);
+        Cell spec = row.createCell(29);
         spec.setCellValue(blank ? "" : nullToEmpty(data.specialist()));
         spec.setCellStyle(styles.bodyCenter);
 
-        Cell af = row.createCell(31);
-        af.setCellFormula(buildOrderFormula(products, excelRow));
-        af.setCellStyle(styles.bodyOrderSum);
+        Cell ae = row.createCell(30);
+        ae.setCellFormula(buildOrderFormula(products, excelRow));
+        ae.setCellStyle(styles.bodyOrderSum);
     }
 
     private static String buildOrderFormula(List<OrderExportProperties.ProductColumn> products, int excelRow) {
@@ -282,7 +273,7 @@ public final class OrderExcelWorkbookBuilder {
         int first = dataStart + 1;
         int last = dataEnd + 1;
 
-        for (int c = 0; c <= 31; c++) {
+        for (int c = 0; c <= 30; c++) {
             row.createCell(c).setCellStyle(styles.bodyCenter);
         }
 
@@ -295,15 +286,15 @@ public final class OrderExcelWorkbookBuilder {
             cell.setCellStyle(gift ? styles.totalGift : styles.totalBlue);
         }
 
-        Cell label = row.getCell(29);
+        Cell label = row.getCell(28);
         label.setCellValue("ИТОГ:");
         label.setCellStyle(styles.totalBlueBold);
 
-        sheet.addMergedRegion(new CellRangeAddress(totalRow, totalRow, 30, 31));
-        Cell sum = row.getCell(30);
-        sum.setCellFormula("SUBTOTAL(9,AF" + first + ":AF" + last + ")");
+        sheet.addMergedRegion(new CellRangeAddress(totalRow, totalRow, 29, 30));
+        Cell sum = row.getCell(29);
+        sum.setCellFormula("SUBTOTAL(9,AE" + first + ":AE" + last + ")");
         sum.setCellStyle(styles.totalSum);
-        row.getCell(31).setCellStyle(styles.totalSum);
+        row.getCell(30).setCellStyle(styles.totalSum);
     }
 
     private static void applyColumnWidths(XSSFSheet sheet) {
@@ -315,9 +306,8 @@ public final class OrderExcelWorkbookBuilder {
         for (int c = 16; c <= 23; c++) sheet.setColumnWidth(c, chars(5.7));
         sheet.setColumnWidth(27, chars(15.7));
         sheet.setColumnWidth(28, chars(18.0));
-        sheet.setColumnWidth(29, chars(10.0));
+        sheet.setColumnWidth(29, chars(20.7));
         sheet.setColumnWidth(30, chars(20.7));
-        sheet.setColumnWidth(31, chars(20.7));
     }
 
     private static void hideReserveColumns(XSSFSheet sheet) {
@@ -371,7 +361,7 @@ public final class OrderExcelWorkbookBuilder {
         ps.setFitWidth((short) 1);
         ps.setFitHeight((short) 0);
         sheet.setFitToPage(true);
-        wb.setPrintArea(wb.getSheetIndex(sheet), 0, 31, 0, lastRow);
+        wb.setPrintArea(wb.getSheetIndex(sheet), 0, 30, 0, lastRow);
         sheet.setMargin(Sheet.LeftMargin, 0.2);
         sheet.setMargin(Sheet.RightMargin, 0.2);
         sheet.setMargin(Sheet.TopMargin, 0.4);

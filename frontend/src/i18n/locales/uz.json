@@ -70,6 +70,7 @@
     "price": "Narx",
     "amount": "Summa",
     "product": "Mahsulot",
+    "category": "Kategoriya",
     "courier": "Kuryer",
     "createdAt": "Yaratilgan sana",
     "updatedAt": "O‘zgartirilgan sana",

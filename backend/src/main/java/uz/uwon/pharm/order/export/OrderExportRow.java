@@ -13,7 +13,6 @@ public record OrderExportRow(
         Map<String, BigDecimal> gifts,
         String note,
         String district,
-        Long specialistId,
         String specialist
 ) {
     public static OrderExportRow empty() {
@@ -26,7 +25,6 @@ public record OrderExportRow(
                 new LinkedHashMap<>(),
                 "",
                 "",
-                null,
                 ""
         );
     }

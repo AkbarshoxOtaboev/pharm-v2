@@ -102,7 +102,6 @@ public class OrderExportService {
         }
 
         String district = order.getDistrict() != null ? nullToEmpty(order.getDistrict().getName()) : "";
-        Long specialistId = order.getUser() != null ? order.getUser().getId() : null;
         String specialist = order.getUser() != null ? nullToEmpty(order.getUser().getFullName()) : "";
 
         return new OrderExportRow(
@@ -114,7 +113,6 @@ public class OrderExportService {
                 gifts,
                 nullToEmpty(order.getOrientations()),
                 district.trim(),
-                specialistId,
                 specialist.trim()
         );
     }

@@ -70,6 +70,7 @@
     "price": "Цена",
     "amount": "Сумма",
     "product": "Товар",
+    "category": "Категория",
     "courier": "Курьер",
     "createdAt": "Дата создания",
     "updatedAt": "Дата изменения",
