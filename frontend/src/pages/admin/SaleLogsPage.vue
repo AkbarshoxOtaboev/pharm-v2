@@ -546,20 +546,20 @@ const updatedLabel = computed(() =>
         >
           {{ excelError }}
         </div>
-      </div>
 
-      <template #footer>
-        <AppButton variant="secondary" @click="excelOpen = false">{{ t('common.cancel') }}</AppButton>
-        <AppButton
-          variant="success"
-          :loading="exporting"
-          :disabled="excelRangeInvalid"
-          @click="exportExcel"
-        >
-          <AppIcon v-if="!exporting" name="download" class="size-4.5" />
-          {{ t('saleLogs.exportExcel') }}
-        </AppButton>
-      </template>
+        <div class="flex justify-end gap-2 border-t border-gray-100 pt-4 dark:border-gray-800">
+          <AppButton variant="secondary" @click="excelOpen = false">{{ t('common.cancel') }}</AppButton>
+          <AppButton
+            variant="success"
+            :loading="exporting"
+            :disabled="excelRangeInvalid"
+            @click="exportExcel"
+          >
+            <AppIcon v-if="!exporting" name="download" class="size-4.5" />
+            {{ t('saleLogs.exportExcel') }}
+          </AppButton>
+        </div>
+      </div>
     </AppModal>
   </div>
 </template>
