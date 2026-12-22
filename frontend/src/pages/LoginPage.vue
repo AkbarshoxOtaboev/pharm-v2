@@ -6,6 +6,8 @@ import { useAuthStore } from '@/stores/auth.store'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import AppInput from '@/components/ui/AppInput.vue'
+import BrandMark from '@/components/ui/BrandMark.vue'
+import BrandName from '@/components/ui/BrandName.vue'
 import ThemeToggle from '@/components/layout/ThemeToggle.vue'
 import LocaleSwitcher from '@/components/layout/LocaleSwitcher.vue'
 import { apiError } from '@/utils/format'
@@ -19,6 +21,13 @@ const password = ref('')
 const showPassword = ref(false)
 const loading = ref(false)
 const error = ref('')
+
+const flow = [
+  { icon: 'warehouse', label: 'nav.store' },
+  { icon: 'basket', label: 'nav.orders' },
+  { icon: 'truck', label: 'nav.couriers' },
+  { icon: 'cash', label: 'nav.cash' },
+]
 
 async function onSubmit() {
   error.value = ''
@@ -36,14 +45,20 @@ async function onSubmit() {
 
 <template>
   <div class="flex min-h-screen bg-white dark:bg-gray-900">
-    <div class="flex w-full flex-col p-6 lg:w-1/2">
-      <div class="flex items-center justify-end gap-2">
-        <LocaleSwitcher />
-        <ThemeToggle />
+    <div class="flex w-full flex-col p-5 sm:p-8 lg:w-1/2">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <BrandMark class="size-10 shrink-0 text-brand-500" />
+          <BrandName class="text-xl" />
+        </div>
+        <div class="flex items-center gap-2">
+          <LocaleSwitcher />
+          <ThemeToggle />
+        </div>
       </div>
 
-      <div class="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-10">
-        <div class="mb-5 sm:mb-8">
+      <div class="mx-auto flex w-full max-w-[400px] flex-1 flex-col justify-center py-10">
+        <div class="mb-8">
           <h1 class="mb-2 text-2xl font-semibold text-gray-800 sm:text-3xl dark:text-white/90">
             {{ t('auth.signIn') }}
           </h1>
@@ -52,6 +67,7 @@ async function onSubmit() {
 
         <div
           v-if="error"
+          role="alert"
           class="mb-5 flex items-start gap-2 rounded-xl border border-error-100 bg-error-50 px-4 py-3 text-theme-sm text-error-600 dark:border-error-500/20 dark:bg-error-500/10"
         >
           <AppIcon name="alert" class="mt-0.5 size-4" />
@@ -61,6 +77,7 @@ async function onSubmit() {
         <form class="space-y-5" @submit.prevent="onSubmit">
           <AppInput
             v-model="username"
+            icon="user"
             :label="t('common.login')"
             :placeholder="t('auth.loginPlaceholder')"
             autocomplete="username"
@@ -68,6 +85,7 @@ async function onSubmit() {
           <div class="relative [&_input]:pr-12">
             <AppInput
               v-model="password"
+              icon="lock"
               :label="t('common.password')"
               :placeholder="t('auth.passwordPlaceholder')"
               :type="showPassword ? 'text' : 'password'"
@@ -83,11 +101,36 @@ async function onSubmit() {
               <AppIcon :name="showPassword ? 'eye-off' : 'eye'" />
             </button>
           </div>
-          <AppButton class="w-full" type="submit" :loading="loading">{{ t('auth.signIn') }}</AppButton>
+          <AppButton class="h-11 w-full" type="submit" :loading="loading">{{ t('auth.signIn') }}</AppButton>
         </form>
       </div>
     </div>
 
-    <div class="hidden bg-brand-950 lg:block lg:w-1/2 dark:bg-white/5" />
+    <div class="hidden p-3 lg:block lg:w-1/2">
+      <div class="relative flex h-full flex-col justify-end overflow-hidden rounded-3xl bg-brand-950">
+        <img
+          src="/login-hero.jpg"
+          alt=""
+          class="absolute inset-0 size-full object-cover object-[center_30%]"
+        />
+        <div class="absolute inset-x-0 bottom-0 h-1/2 bg-linear-to-t from-brand-950 to-transparent" />
+        <div class="relative p-8 xl:p-12">
+          <h2 class="max-w-lg text-3xl leading-tight font-semibold text-balance text-white xl:text-4xl">
+            {{ t('auth.heroTitle') }}
+          </h2>
+          <p class="mt-3 max-w-md text-base text-brand-200">{{ t('auth.heroText') }}</p>
+          <ul class="mt-8 flex flex-wrap gap-x-6 gap-y-3 border-t border-white/15 pt-6">
+            <li
+              v-for="item in flow"
+              :key="item.label"
+              class="flex items-center gap-2 text-theme-sm font-medium text-white"
+            >
+              <AppIcon :name="item.icon" class="text-brand-300" />
+              {{ t(item.label) }}
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
   </div>
 </template>

@@ -4,6 +4,8 @@ import { useRoute, RouterLink, RouterView } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth.store'
 import AppIcon from '@/components/ui/AppIcon.vue'
+import BrandMark from '@/components/ui/BrandMark.vue'
+import BrandName from '@/components/ui/BrandName.vue'
 import NavIcon from '@/components/ui/NavIcon.vue'
 import ThemeToggle from '@/components/layout/ThemeToggle.vue'
 import LocaleSwitcher from '@/components/layout/LocaleSwitcher.vue'
@@ -102,17 +104,8 @@ onMounted(() => {
           :title="t('app.name')"
           :aria-label="t('app.name')"
         >
-          <span
-            class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-500 text-base font-bold text-white shadow-theme-xs transition group-hover:bg-brand-600"
-          >
-            P
-          </span>
-          <span
-            v-if="!collapsed"
-            class="truncate text-xl font-bold tracking-wide text-gray-800 dark:text-white/90"
-          >
-            {{ t('app.name') }}
-          </span>
+          <BrandMark class="size-10 shrink-0 text-brand-500 transition group-hover:text-brand-600" />
+          <BrandName v-if="!collapsed" class="truncate text-xl" />
         </RouterLink>
         <button
           class="hidden size-10 shrink-0 items-center justify-center rounded-xl border border-gray-200/80 text-gray-500 transition hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 xl:inline-flex dark:border-gray-800 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-gray-200"

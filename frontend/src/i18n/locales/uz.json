@@ -1,6 +1,6 @@
 {
   "app": {
-    "name": "PHARM",
+    "name": "Dorigoo",
     "tagline": "Buyurtmalar va yetkazib berish tizimi",
     "adminPanel": "Admin panel",
     "menu": "Menyu"
@@ -113,6 +113,8 @@
   "auth": {
     "signIn": "Kirish",
     "signInSubtitle": "Tizimga kirish uchun login va parolingizni kiriting!",
+    "heroTitle": "Ombordan mijozgacha — bitta tizimda",
+    "heroText": "Dori zaxirasi, buyurtmalar, kuryerlar va kassani bir joydan boshqaring.",
     "loginPlaceholder": "Loginni kiriting",
     "passwordPlaceholder": "Parolni kiriting",
     "showPassword": "Parolni ko‘rsatish",
@@ -260,15 +262,17 @@
     "printChecks": "Cheklarni chop etish",
     "exportExcel": "Excel yuklash",
     "exportDate": "Excel sanasi",
-    "exportHint": "Viloyat va sanani tanlang — shu kun buyurtmalari chiqadi, keyin Excel yuklab olishingiz mumkin",
-    "exportNeedFilters": "Excel uchun viloyat va sanani tanlang",
+    "exportHint": "Kuryer, kategoriya, viloyat, tuman, status va sana bo‘yicha filtrlang — buyurtmalar chiqadi, keyin Excel yuklab olishingiz mumkin",
+    "exportNeedFilters": "Excel uchun avval kuryerni tanlang",
+    "exportPickCourier": "Kuryerni tanlang",
     "exportPickRegion": "Viloyatni tanlang",
-    "exportNone": "Bu viloyat va sana bo‘yicha buyurtma yo‘q",
+    "exportNone": "Bu filtrda buyurtma yo‘q",
     "exportOrdersTitle": "Buyurtmalar",
     "exportOrdersCount": "Jami: {count}",
-    "printHint": "Kuryer bo‘yicha filtrlang va kerakli buyurtmalarni tanlang",
+    "printHint": "Kuryer, viloyat va tuman bo‘yicha filtrlang, keyin kerakli buyurtmalarni tanlang",
     "printEmpty": "Chop etish uchun buyurtma tanlang",
     "printNone": "Bu filtrda buyurtma yo‘q",
+    "printPickCourier": "Buyurtmalarni ko‘rish uchun avval kuryerni tanlang",
     "printFailed": "Chop etish oynasi ochilmadi",
     "selectAll": "Barchasini tanlash",
     "selectedCount": "Tanlangan: {count}",
@@ -389,7 +393,8 @@
     "descriptionPlaceholder": "Mahsulot haqida qisqacha...",
     "uploadPhoto": "Rasm yuklash",
     "changePhoto": "Rasmni almashtirish",
-    "photoHint": "PNG, JPG yoki WEBP"
+    "photoHint": "PNG, JPG yoki WEBP",
+    "includeInExcel": "Excelga qo‘shish"
   },
   "store": {
     "title": "Ombor",

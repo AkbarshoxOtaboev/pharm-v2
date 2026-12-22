@@ -1,6 +1,8 @@
 package uz.uwon.pharm.order.export;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -9,6 +11,8 @@ import uz.uwon.pharm.location.Region;
 import uz.uwon.pharm.location.RegionRepository;
 import uz.uwon.pharm.order.Order;
 import uz.uwon.pharm.order.OrderRepository;
+import uz.uwon.pharm.order.OrderSpecification;
+import uz.uwon.pharm.order.OrderStatus;
 import uz.uwon.pharm.orderitem.OrderItem;
 import uz.uwon.pharm.utils.Status;
 
@@ -20,12 +24,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 public class OrderExportService {
 
     private static final DateTimeFormatter FILE_DATE = DateTimeFormatter.ofPattern("dd_MM_yyyy");
+    private static final DateTimeFormatter CELL_DATE = DateTimeFormatter.ofPattern("dd.MM.yyyy");
 
     private final OrderRepository orderRepository;
     private final RegionRepository regionRepository;
@@ -34,39 +40,87 @@ public class OrderExportService {
     public record ExportFile(String filename, String sheetRegion, byte[] content) {}
 
     @Transactional(readOnly = true)
-    public ExportFile export(Long regionId, LocalDate date) {
-        if (regionId == null || date == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "regionId and date are required");
+    public ExportFile export(
+            List<Long> regionIds,
+            List<Long> districtIds,
+            List<Long> userIds,
+            List<Long> categoryIds,
+            OrderStatus status,
+            LocalDate fromDate,
+            LocalDate toDate
+    ) {
+        if (fromDate == null || toDate == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "fromDate and toDate are required");
         }
-        Region region = regionRepository.findByIdAndStatus(regionId, Status.ACTIVE)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Region not found"));
+        if (toDate.isBefore(fromDate)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "toDate must be on or after fromDate");
+        }
 
-        OrderExportCatalog catalog = catalogFactory.build();
+        List<Region> regions = resolveRegions(regionIds);
+        String regionTitle = regionTitle(regions);
+        String sheetRegion = sheetRegion(regions);
+
+        OrderExportCatalog catalog = catalogFactory.build(categoryIds);
         if (catalog.products().isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No active products for Excel columns");
         }
 
-        List<Order> orders = orderRepository.findForExcelExport(
-                regionId,
-                date.atStartOfDay(),
-                date.atTime(23, 59, 59)
+        Specification<Order> spec = OrderSpecification.filter(
+                null, null, status, fromDate, toDate, userIds, regionIds, districtIds, categoryIds
         );
+        if (status == null) {
+            spec = spec.and((root, query, cb) -> cb.notEqual(root.get("orderStatus"), OrderStatus.DELETED));
+        }
+
+        List<Order> orders = orderRepository.findAll(spec, Sort.by(Sort.Direction.ASC, "id"));
         List<OrderExportRow> rows = orders.stream().map(o -> toRow(o, catalog)).toList();
 
         try {
             byte[] bytes = OrderExcelWorkbookBuilder.build(
-                    region.getName(),
-                    date,
+                    regionTitle,
+                    dateLabel(fromDate, toDate),
                     rows,
                     catalog.productColumns(),
                     catalog.giftColumns()
             );
-            String shortName = shortRegion(region.getName()).replace(' ', '_');
-            String filename = shortName + "_" + date.format(FILE_DATE) + ".xlsx";
-            return new ExportFile(filename, shortName, bytes);
+            String filename = sheetRegion.replace(' ', '_') + "_" + fileDate(fromDate, toDate) + ".xlsx";
+            return new ExportFile(filename, sheetRegion, bytes);
         } catch (Exception e) {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Excel export failed: " + e.getMessage(), e);
         }
+    }
+
+    private List<Region> resolveRegions(List<Long> regionIds) {
+        if (regionIds == null || regionIds.isEmpty()) return List.of();
+        List<Region> regions = new ArrayList<>();
+        for (Long regionId : regionIds) {
+            Region region = regionRepository.findByIdAndStatus(regionId, Status.ACTIVE)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Region not found"));
+            regions.add(region);
+        }
+        return regions;
+    }
+
+    private static String regionTitle(List<Region> regions) {
+        if (regions.isEmpty()) return "Barcha viloyatlar";
+        if (regions.size() == 1) return regions.get(0).getName();
+        return regions.stream().map(Region::getName).collect(Collectors.joining(", "));
+    }
+
+    private static String sheetRegion(List<Region> regions) {
+        if (regions.isEmpty()) return "Buyurtmalar";
+        if (regions.size() == 1) return shortRegion(regions.get(0).getName());
+        return regions.stream().map(r -> shortRegion(r.getName())).collect(Collectors.joining("_"));
+    }
+
+    private static String dateLabel(LocalDate from, LocalDate to) {
+        if (from.equals(to)) return from.format(CELL_DATE);
+        return from.format(CELL_DATE) + " — " + to.format(CELL_DATE);
+    }
+
+    private static String fileDate(LocalDate from, LocalDate to) {
+        if (from.equals(to)) return from.format(FILE_DATE);
+        return from.format(FILE_DATE) + "_" + to.format(FILE_DATE);
     }
 
     private OrderExportRow toRow(Order order, OrderExportCatalog catalog) {
@@ -88,7 +142,6 @@ public class OrderExportService {
                     ? findByProductId(catalog.gifts(), productId)
                     : findByProductId(catalog.products(), productId);
 
-            // Bonus mahsulot sovg'a ustunida yo'q bo'lsa — mahsulotlar ro'yxatidan topib, gifts ga bir xil productId bo'yicha
             if (col == null && bonus) {
                 OrderExportCatalog.Column paid = findByProductId(catalog.products(), productId);
                 if (paid != null) {

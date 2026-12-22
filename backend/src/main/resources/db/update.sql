@@ -93,3 +93,11 @@ WHERE r.name = 'Qoraqalpog‘iston Respublikasi'
       SELECT 1 FROM districts x
       WHERE x.region_id = r.id AND x.name = d.name AND x.status = 'ACTIVE'
   );
+
+ALTER TABLE products ADD COLUMN IF NOT EXISTS include_in_excel boolean NOT NULL DEFAULT false;
+
+UPDATE products
+SET include_in_excel = true
+WHERE status = 'ACTIVE'
+  AND id IN (1, 2, 6, 7, 8, 10, 11, 12, 13)
+  AND include_in_excel = false;

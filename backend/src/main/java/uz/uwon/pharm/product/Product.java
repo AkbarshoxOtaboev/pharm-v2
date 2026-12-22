@@ -45,6 +45,8 @@ public class Product {
     List<OrderItem> orderItems;
 
     private Integer sortNumber;
+    @Builder.Default
+    private Boolean includeInExcel = false;
     @Enumerated(EnumType.STRING)
     private Status status;
     private String description;

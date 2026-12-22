@@ -12,4 +12,5 @@ public interface ProductService {
     List<ProductResponse> findAllProductsGreaterThan();
     void update(Long productId, ProductDTO dto);
     void delete(Long productId);
+    void setIncludeInExcel(Long productId, boolean includeInExcel);
 }

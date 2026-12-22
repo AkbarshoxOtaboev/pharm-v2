@@ -12,8 +12,6 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
-import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 /**
@@ -21,7 +19,6 @@ import java.util.List;
  */
 public final class OrderExcelWorkbookBuilder {
 
-    private static final DateTimeFormatter DATE_CELL = DateTimeFormatter.ofPattern("dd.MM.yyyy");
     private static final byte[] BLUE = hex("B3CEFB");
     private static final byte[] GIFT_HDR = hex("F7B4AE");
     private static final byte[] GRAY = hex("D9D9D9");
@@ -30,7 +27,7 @@ public final class OrderExcelWorkbookBuilder {
 
     public static byte[] build(
             String regionName,
-            LocalDate date,
+            String dateLabel,
             List<OrderExportRow> rows,
             List<OrderExportProperties.ProductColumn> products,
             List<OrderExportProperties.ProductColumn> gifts
@@ -41,7 +38,7 @@ public final class OrderExcelWorkbookBuilder {
 
             Styles styles = Styles.create(wb);
 
-            writeTitleRow(sheet, styles, regionName, date);
+            writeTitleRow(sheet, styles, regionName, dateLabel);
             writeHeaderRow(sheet, styles, products, gifts);
             int dataStart = 2; // 0-based → Excel row 3
             int dataEnd = writeDataRows(sheet, styles, rows, products, gifts, dataStart);
@@ -60,7 +57,7 @@ public final class OrderExcelWorkbookBuilder {
         }
     }
 
-    private static void writeTitleRow(XSSFSheet sheet, Styles styles, String regionName, LocalDate date) {
+    private static void writeTitleRow(XSSFSheet sheet, Styles styles, String regionName, String dateLabel) {
         Row row = sheet.createRow(0);
         row.setHeightInPoints(36f);
 
@@ -69,10 +66,13 @@ public final class OrderExcelWorkbookBuilder {
             cell.setCellStyle(styles.titleBlue);
         }
 
-        row.getCell(1).setCellValue(date.format(DATE_CELL));
+        row.getCell(1).setCellValue(dateLabel);
         row.getCell(1).setCellStyle(styles.titleBlue);
 
-        row.getCell(2).setCellValue(shortRegion(regionName) + " viloyati");
+        String title = regionName == null || regionName.isBlank() || regionName.contains(",") || regionName.equals("Barcha viloyatlar")
+                ? (regionName == null || regionName.isBlank() ? "Barcha viloyatlar" : regionName)
+                : shortRegion(regionName) + " viloyati";
+        row.getCell(2).setCellValue(title);
         row.getCell(2).setCellStyle(styles.titleBlueBig);
 
         sheet.addMergedRegion(new CellRangeAddress(0, 0, 5, 15)); // F1:P1

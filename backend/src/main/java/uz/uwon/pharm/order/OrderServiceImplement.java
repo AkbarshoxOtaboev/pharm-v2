@@ -206,12 +206,13 @@ public class OrderServiceImplement implements OrderService {
             LocalDate to,
             int page,
             int size,
-            Long userId,
-            Long regionId,
-            Long districtId
+            List<Long> userIds,
+            List<Long> regionIds,
+            List<Long> districtIds,
+            List<Long> categoryIds
     ) {
 
-        Specification<Order> spec = OrderSpecification.filter(id, phone, status, from, to, userId, regionId, districtId);
+        Specification<Order> spec = OrderSpecification.filter(id, phone, status, from, to, userIds, regionIds, districtIds, categoryIds);
 
         // 🔒 exclude DELETED for VIEWER
         if (userService.getCurrentUser().getRole().equals(Role.VIEWER)) {

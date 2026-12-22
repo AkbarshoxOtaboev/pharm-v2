@@ -14,14 +14,16 @@ import {
 } from '@/api/orders.api'
 import { fetchCouriers } from '@/api/users.api'
 import { fetchDistricts, fetchRegions, type DistrictItem, type RegionItem } from '@/api/locations.api'
+import { fetchCategories } from '@/api/categories.api'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import AppInput from '@/components/ui/AppInput.vue'
 import AppModal from '@/components/ui/AppModal.vue'
+import AppMultiSelect from '@/components/ui/AppMultiSelect.vue'
 import AppSelect from '@/components/ui/AppSelect.vue'
 import DataTable from '@/components/ui/DataTable.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
-import type { OrderDetailResponse, OrderResponse, OrderStatus, UserResponse } from '@/types/api'
+import type { CategoryResponse, OrderDetailResponse, OrderResponse, OrderStatus, UserResponse } from '@/types/api'
 import { apiError, dateTime, fileUrl, money, statusSelectClass } from '@/utils/format'
 import { printOrderReceipts, type ReceiptLabels } from '@/utils/printReceipts'
 
@@ -135,6 +137,7 @@ const regionId = ref('')
 const districtId = ref('')
 const regions = ref<RegionItem[]>([])
 const allDistricts = ref<DistrictItem[]>([])
+const categories = ref<CategoryResponse[]>([])
 const dateDefaults = defaultDateRange()
 const fromDate = ref(dateDefaults.from)
 const toDate = ref(dateDefaults.to)
@@ -146,8 +149,13 @@ const filteredDistricts = computed(() => {
 })
 
 const excelOpen = ref(false)
-const excelRegionId = ref('')
-const excelDate = ref(toIsoDate(new Date()))
+const excelCourierIds = ref<string[]>([])
+const excelStatus = ref('')
+const excelRegionIds = ref<string[]>([])
+const excelDistrictIds = ref<string[]>([])
+const excelCategoryIds = ref<string[]>([])
+const excelFromDate = ref(dateDefaults.from)
+const excelToDate = ref(dateDefaults.to)
 const excelOrders = ref<OrderResponse[]>([])
 const excelLoading = ref(false)
 const excelError = ref('')
@@ -156,7 +164,7 @@ let excelLoadSeq = 0
 let excelFilterSilent = false
 
 const canDownloadExcel = computed(
-  () => Boolean(excelRegionId.value && excelDate.value && excelOrders.value.length && !excelLoading.value),
+  () => Boolean(excelCourierIds.value.length && excelFromDate.value && excelToDate.value && excelOrders.value.length && !excelLoading.value),
 )
 
 const detailOpen = ref(false)
@@ -178,7 +186,8 @@ const printBusy = ref(false)
 const printError = ref('')
 const printCourierId = ref('')
 const printStatus = ref('')
-const printDistrictId = ref('')
+const printRegionIds = ref<string[]>([])
+const printDistrictIds = ref<string[]>([])
 const printFromDate = ref(dateDefaults.from)
 const printToDate = ref(dateDefaults.to)
 const printOrders = ref<OrderResponse[]>([])
@@ -247,23 +256,37 @@ watch(regionId, () => {
 })
 
 async function loadExcelOrders() {
-  if (!excelRegionId.value || !excelDate.value) {
+  if (!excelCourierIds.value.length) {
+    excelLoadSeq += 1
+    excelLoading.value = false
     excelOrders.value = []
+    excelError.value = ''
     return
   }
   const seq = ++excelLoadSeq
   excelLoading.value = true
   excelError.value = ''
+  excelOrders.value = []
+  const started = Date.now()
   try {
-    const res = await fetchOrders({
+    const params: OrderListParams = {
       page: 0,
       size: -1,
-      regionId: Number(excelRegionId.value),
-      fromDate: excelDate.value,
-      toDate: excelDate.value,
-    })
+      userIds: excelCourierIds.value.map(Number),
+    }
+    if (excelStatus.value) params.status = excelStatus.value as OrderStatus
+    if (excelRegionIds.value.length) params.regionIds = excelRegionIds.value.map(Number)
+    if (excelDistrictIds.value.length) params.districtIds = excelDistrictIds.value.map(Number)
+    if (excelCategoryIds.value.length) params.categoryIds = excelCategoryIds.value.map(Number)
+    if (excelFromDate.value) params.fromDate = excelFromDate.value
+    if (excelToDate.value) params.toDate = excelToDate.value
+    const res = await fetchOrders(params)
     if (seq !== excelLoadSeq) return
-    excelOrders.value = res.data || []
+    const wait = Math.max(0, 320 - (Date.now() - started))
+    if (wait) await new Promise((resolve) => setTimeout(resolve, wait))
+    if (seq !== excelLoadSeq) return
+    const rows = res.data || []
+    excelOrders.value = excelStatus.value ? rows : rows.filter((o) => o.orderStatus !== 'DELETED')
   } catch (e) {
     if (seq !== excelLoadSeq) return
     excelError.value = apiError(e, 'errors.loadOrders')
@@ -277,18 +300,27 @@ function openExcelModal() {
   excelFilterSilent = true
   excelError.value = ''
   excelOrders.value = []
-  excelRegionId.value = regionId.value
-  excelDate.value = toDate.value || toIsoDate(new Date())
+  excelLoading.value = false
+  excelCourierIds.value = []
+  excelStatus.value = status.value
+  excelRegionIds.value = regionId.value ? [regionId.value] : []
+  excelDistrictIds.value = districtId.value ? [districtId.value] : []
+  excelCategoryIds.value = []
+  excelFromDate.value = fromDate.value
+  excelToDate.value = toDate.value
   excelOpen.value = true
-  void loadExcelOrders()
   void nextTick(() => {
     excelFilterSilent = false
   })
 }
 
-watch([excelRegionId, excelDate], () => {
-  if (excelOpen.value && !excelFilterSilent) void loadExcelOrders()
-})
+watch(
+  [excelCourierIds, excelStatus, excelRegionIds, excelDistrictIds, excelCategoryIds, excelFromDate, excelToDate],
+  () => {
+    if (excelOpen.value && !excelFilterSilent) void loadExcelOrders()
+  },
+  { deep: true },
+)
 
 async function exportExcel() {
   if (!canDownloadExcel.value) return
@@ -296,8 +328,13 @@ async function exportExcel() {
   excelError.value = ''
   try {
     await downloadOrdersExcel({
-      regionId: Number(excelRegionId.value),
-      date: excelDate.value,
+      userIds: excelCourierIds.value.map(Number),
+      regionIds: excelRegionIds.value.length ? excelRegionIds.value.map(Number) : undefined,
+      districtIds: excelDistrictIds.value.length ? excelDistrictIds.value.map(Number) : undefined,
+      categoryIds: excelCategoryIds.value.length ? excelCategoryIds.value.map(Number) : undefined,
+      status: excelStatus.value ? (excelStatus.value as OrderStatus) : undefined,
+      fromDate: excelFromDate.value,
+      toDate: excelToDate.value,
     })
     excelOpen.value = false
   } catch (e) {
@@ -405,17 +442,30 @@ async function printOne(id: number) {
 }
 
 async function loadPrintOrders() {
+  if (!printCourierId.value) {
+    printLoadSeq += 1
+    printLoading.value = false
+    printOrders.value = []
+    printSelected.value = []
+    printError.value = ''
+    return
+  }
   const seq = ++printLoadSeq
   printLoading.value = true
   printError.value = ''
+  printOrders.value = []
+  const started = Date.now()
   try {
-    const params: OrderListParams = { page: 0, size: -1 }
-    if (printCourierId.value) params.userId = Number(printCourierId.value)
+    const params: OrderListParams = { page: 0, size: -1, userId: Number(printCourierId.value) }
     if (printStatus.value) params.status = printStatus.value as OrderStatus
-    if (printDistrictId.value) params.districtId = Number(printDistrictId.value)
+    if (printRegionIds.value.length) params.regionIds = printRegionIds.value.map(Number)
+    if (printDistrictIds.value.length) params.districtIds = printDistrictIds.value.map(Number)
     if (printFromDate.value) params.fromDate = printFromDate.value
     if (printToDate.value) params.toDate = printToDate.value
     const res = await fetchOrders(params)
+    if (seq !== printLoadSeq) return
+    const wait = Math.max(0, 320 - (Date.now() - started))
+    if (wait) await new Promise((resolve) => setTimeout(resolve, wait))
     if (seq !== printLoadSeq) return
     printOrders.value = res.data || []
     printSelected.value = printSelected.value.filter((id) => printOrders.value.some((o) => o.id === id))
@@ -430,15 +480,17 @@ async function loadPrintOrders() {
 
 function openPrintModal() {
   printSelected.value = []
+  printOrders.value = []
   printError.value = ''
+  printLoading.value = false
   printFilterSilent = true
-  printCourierId.value = courierId.value
+  printCourierId.value = ''
   printStatus.value = status.value
-  printDistrictId.value = districtId.value
+  printRegionIds.value = regionId.value ? [regionId.value] : []
+  printDistrictIds.value = districtId.value ? [districtId.value] : []
   printFromDate.value = fromDate.value
   printToDate.value = toDate.value
   printOpen.value = true
-  void loadPrintOrders()
   void nextTick(() => {
     printFilterSilent = false
   })
@@ -473,9 +525,108 @@ async function printChosen() {
   }
 }
 
-watch([printCourierId, printStatus, printDistrictId, printFromDate, printToDate], () => {
-  if (printOpen.value && !printFilterSilent) void loadPrintOrders()
+const excelCourierOptions = computed(() =>
+  couriers.value.map((c) => ({ value: String(c.id), label: c.fullName })),
+)
+
+const excelFilteredDistricts = computed(() => {
+  if (!excelRegionIds.value.length) return allDistricts.value
+  const selected = new Set(excelRegionIds.value.map(Number))
+  return allDistricts.value.filter((d) => selected.has(d.regionId))
 })
+
+const excelRegionOptions = computed(() =>
+  regions.value.map((r) => ({ value: String(r.id), label: r.name })),
+)
+
+const excelDistrictOptions = computed(() =>
+  excelFilteredDistricts.value.map((d) => ({
+    value: String(d.id),
+    label: d.regionName ? `${d.regionName} — ${d.name}` : d.name,
+  })),
+)
+
+const excelCategoryOptions = computed(() =>
+  categories.value.map((c) => ({ value: String(c.id), label: c.name })),
+)
+
+const excelSelectedChips = computed(() => {
+  const chips: { key: string; label: string; clear: () => void }[] = []
+  for (const id of excelCourierIds.value) {
+    const label = couriers.value.find((c) => String(c.id) === id)?.fullName || id
+    chips.push({
+      key: `courier-${id}`,
+      label,
+      clear: () => {
+        excelCourierIds.value = excelCourierIds.value.filter((item) => item !== id)
+      },
+    })
+  }
+  for (const id of excelRegionIds.value) {
+    const label = regions.value.find((r) => String(r.id) === id)?.name || id
+    chips.push({
+      key: `region-${id}`,
+      label,
+      clear: () => {
+        excelRegionIds.value = excelRegionIds.value.filter((item) => item !== id)
+      },
+    })
+  }
+  for (const id of excelDistrictIds.value) {
+    const district = allDistricts.value.find((d) => String(d.id) === id)
+    chips.push({
+      key: `district-${id}`,
+      label: district?.name || id,
+      clear: () => {
+        excelDistrictIds.value = excelDistrictIds.value.filter((item) => item !== id)
+      },
+    })
+  }
+  for (const id of excelCategoryIds.value) {
+    const label = categories.value.find((c) => String(c.id) === id)?.name || id
+    chips.push({
+      key: `category-${id}`,
+      label,
+      clear: () => {
+        excelCategoryIds.value = excelCategoryIds.value.filter((item) => item !== id)
+      },
+    })
+  }
+  return chips
+})
+
+watch(excelRegionIds, () => {
+  const allowed = new Set(excelFilteredDistricts.value.map((d) => String(d.id)))
+  const next = excelDistrictIds.value.filter((id) => allowed.has(id))
+  if (next.length !== excelDistrictIds.value.length) excelDistrictIds.value = next
+})
+
+const printFilteredDistricts = computed(() => {
+  if (!printRegionIds.value.length) return allDistricts.value
+  const selected = new Set(printRegionIds.value.map(Number))
+  return allDistricts.value.filter((d) => selected.has(d.regionId))
+})
+
+const printRegionOptions = computed(() =>
+  regions.value.map((r) => ({ value: String(r.id), label: r.name })),
+)
+
+const printDistrictOptions = computed(() =>
+  printFilteredDistricts.value.map((d) => ({
+    value: String(d.id),
+    label: d.regionName ? `${d.regionName} — ${d.name}` : d.name,
+  })),
+)
+
+watch(printRegionIds, () => {
+  const allowed = new Set(printFilteredDistricts.value.map((d) => String(d.id)))
+  const next = printDistrictIds.value.filter((id) => allowed.has(id))
+  if (next.length !== printDistrictIds.value.length) printDistrictIds.value = next
+})
+
+watch([printCourierId, printStatus, printRegionIds, printDistrictIds, printFromDate, printToDate], () => {
+  if (printOpen.value && !printFilterSilent) void loadPrintOrders()
+}, { deep: true })
 
 async function saveStatus() {
   if (!detail.value?.orderId || !newStatus.value) return
@@ -549,18 +700,21 @@ async function onRowStatusChange(order: OrderResponse, event: Event) {
 
 onMounted(async () => {
   try {
-    const [courierRes, regionRes, districtRes] = await Promise.all([
+    const [courierRes, regionRes, districtRes, categoryRes] = await Promise.all([
       fetchCouriers(),
       fetchRegions(),
       fetchDistricts(),
+      fetchCategories(),
     ])
     couriers.value = courierRes.data || []
     regions.value = regionRes.data || []
     allDistricts.value = districtRes.data || []
+    categories.value = categoryRes.data || []
   } catch {
     couriers.value = []
     regions.value = []
     allDistricts.value = []
+    categories.value = []
   }
   await load()
 })
@@ -878,14 +1032,60 @@ onMounted(async () => {
       </div>
     </AppModal>
 
-    <AppModal :open="excelOpen" :title="t('orders.exportExcel')" @close="excelOpen = false">
+    <AppModal :open="excelOpen" :title="t('orders.exportExcel')" size="lg" @close="excelOpen = false">
       <p class="mb-4 text-theme-sm text-gray-500 dark:text-gray-400">{{ t('orders.exportHint') }}</p>
-      <div class="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <AppSelect v-model="excelRegionId" :label="t('locations.region')">
-          <option value="">{{ t('orders.exportPickRegion') }}</option>
-          <option v-for="r in regions" :key="r.id" :value="String(r.id)">{{ r.name }}</option>
-        </AppSelect>
-        <AppInput v-model="excelDate" :label="t('orders.exportDate')" type="date" />
+      <div class="mb-4 space-y-3">
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <AppMultiSelect
+            v-model="excelCourierIds"
+            :label="t('common.courier')"
+            :options="excelCourierOptions"
+            :placeholder="t('orders.exportPickCourier')"
+            :all-label="t('common.all')"
+            all-means-every
+          />
+          <AppSelect v-model="excelStatus" :label="t('common.status')">
+            <option value="">{{ t('common.all') }}</option>
+            <option v-for="s in ORDER_STATUSES" :key="s" :value="s">{{ enumLabel('orderStatus', s) }}</option>
+          </AppSelect>
+          <AppMultiSelect
+            v-model="excelCategoryIds"
+            :label="t('common.category')"
+            :options="excelCategoryOptions"
+            :placeholder="t('common.all')"
+            :all-label="t('common.all')"
+          />
+          <AppMultiSelect
+            v-model="excelRegionIds"
+            :label="t('locations.region')"
+            :options="excelRegionOptions"
+            :placeholder="t('common.all')"
+            :all-label="t('common.all')"
+          />
+        </div>
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <AppMultiSelect
+            v-model="excelDistrictIds"
+            :label="t('locations.place')"
+            :options="excelDistrictOptions"
+            :placeholder="t('common.all')"
+            :all-label="t('common.all')"
+          />
+          <AppInput v-model="excelFromDate" :label="t('common.from')" type="date" />
+          <AppInput v-model="excelToDate" :label="t('common.to')" type="date" />
+        </div>
+        <div v-if="excelSelectedChips.length" class="flex flex-wrap gap-2">
+          <button
+            v-for="chip in excelSelectedChips"
+            :key="chip.key"
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-theme-xs text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:bg-white/5 dark:text-gray-300 dark:hover:bg-white/10"
+            @click="chip.clear()"
+          >
+            <span>{{ chip.label }}</span>
+            <span class="text-gray-400">✕</span>
+          </button>
+        </div>
       </div>
 
       <div
@@ -895,35 +1095,46 @@ onMounted(async () => {
         {{ excelError }}
       </div>
 
-      <div v-if="!excelRegionId || !excelDate" class="text-theme-sm text-gray-500 dark:text-gray-400">
-        {{ t('orders.exportNeedFilters') }}
+      <div
+        v-if="!excelCourierIds.length"
+        class="flex min-h-[min(42vh,360px)] items-center justify-center rounded-xl border border-dashed border-gray-200 px-4 py-10 text-center text-theme-sm text-gray-500 dark:border-gray-800 dark:text-gray-400"
+      >
+        {{ t('orders.printPickCourier') }}
       </div>
-      <div v-else-if="excelLoading" class="text-theme-sm text-gray-500 dark:text-gray-400">{{ t('common.loading') }}</div>
+      <div
+        v-else-if="excelLoading"
+        class="flex min-h-[min(42vh,360px)] flex-col items-center justify-center gap-3 rounded-xl border border-gray-200 dark:border-gray-800"
+      >
+        <span class="size-8 animate-spin rounded-full border-2 border-gray-200 border-t-brand-500 dark:border-gray-700 dark:border-t-brand-400" />
+        <span class="text-theme-sm text-gray-500 dark:text-gray-400">{{ t('common.loading') }}</span>
+      </div>
       <p v-else-if="!excelOrders.length" class="text-theme-sm text-gray-500 dark:text-gray-400">{{ t('orders.exportNone') }}</p>
-      <div v-else class="overflow-hidden rounded-xl border border-gray-200 dark:border-gray-800">
-        <div class="flex items-center justify-between border-b border-gray-200 px-4 py-3 text-theme-sm font-medium text-gray-700 dark:border-gray-800 dark:text-gray-300">
-          <span>{{ t('orders.exportOrdersTitle') }}</span>
-          <span class="text-theme-xs font-normal text-gray-500">{{ t('orders.exportOrdersCount', { count: excelOrders.length }) }}</span>
-        </div>
-        <ul class="max-h-80 divide-y divide-gray-100 overflow-y-auto dark:divide-gray-800">
-          <li
-            v-for="o in excelOrders"
-            :key="o.id"
-            class="flex items-start gap-3 px-4 py-3 text-theme-sm text-gray-700 dark:text-gray-300"
-          >
-            <span class="min-w-0 flex-1">
-              <span class="block font-medium text-gray-800 dark:text-white/90">#{{ o.id }} · {{ o.customerName || t('common.empty') }}</span>
-              <span class="block text-theme-xs text-gray-500">
-                {{ enumLabel('orderStatus', o.orderStatus) }}
-                · {{ o.customerPhone || t('common.empty') }}
-                · {{ o.districtName || t('common.empty') }}
-                · {{ o.courierName || t('common.empty') }}
+      <Transition v-else appear name="print-list">
+        <div :key="excelCourierIds.join('-')" class="overflow-hidden rounded-xl border border-gray-200 dark:border-gray-800">
+          <div class="flex items-center justify-between border-b border-gray-200 px-4 py-3 text-theme-sm font-medium text-gray-700 dark:border-gray-800 dark:text-gray-300">
+            <span>{{ t('orders.exportOrdersTitle') }}</span>
+            <span class="text-theme-xs font-normal text-gray-500">{{ t('orders.exportOrdersCount', { count: excelOrders.length }) }}</span>
+          </div>
+          <ul class="max-h-[min(52vh,520px)] divide-y divide-gray-100 overflow-y-auto dark:divide-gray-800">
+            <li
+              v-for="o in excelOrders"
+              :key="o.id"
+              class="flex items-start gap-3 px-4 py-3 text-theme-sm text-gray-700 dark:text-gray-300"
+            >
+              <span class="min-w-0 flex-1">
+                <span class="block font-medium text-gray-800 dark:text-white/90">#{{ o.id }} · {{ o.customerName || t('common.empty') }}</span>
+                <span class="block text-theme-xs text-gray-500">
+                  {{ enumLabel('orderStatus', o.orderStatus) }}
+                  · {{ o.customerPhone || t('common.empty') }}
+                  · {{ o.districtName || t('common.empty') }}
+                  · {{ o.courierName || t('common.empty') }}
+                </span>
               </span>
-            </span>
-            <span class="shrink-0">{{ money(o.totalSum) }}</span>
-          </li>
-        </ul>
-      </div>
+              <span class="shrink-0">{{ money(o.totalSum) }}</span>
+            </li>
+          </ul>
+        </div>
+      </Transition>
 
       <div class="mt-4 flex justify-end gap-2">
         <AppButton variant="secondary" @click="excelOpen = false">{{ t('common.cancel') }}</AppButton>
@@ -939,24 +1150,34 @@ onMounted(async () => {
       </div>
     </AppModal>
 
-    <AppModal :open="printOpen" :title="t('orders.printChecks')" @close="printOpen = false">
+    <AppModal :open="printOpen" :title="t('orders.printChecks')" size="lg" @close="printOpen = false">
       <p class="mb-4 text-theme-sm text-gray-500 dark:text-gray-400">{{ t('orders.printHint') }}</p>
-      <div class="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <AppSelect v-model="printCourierId" :label="t('common.courier')">
-          <option value="">{{ t('common.all') }}</option>
-          <option v-for="c in couriers" :key="c.id" :value="String(c.id)">{{ c.fullName }}</option>
-        </AppSelect>
-        <AppSelect v-model="printStatus" :label="t('common.status')">
-          <option value="">{{ t('common.all') }}</option>
-          <option v-for="s in ORDER_STATUSES" :key="s" :value="s">{{ enumLabel('orderStatus', s) }}</option>
-        </AppSelect>
-        <AppSelect v-model="printDistrictId" :label="t('locations.place')">
-          <option value="">{{ t('common.all') }}</option>
-          <option v-for="d in allDistricts" :key="d.id" :value="String(d.id)">
-            {{ d.regionName ? `${d.regionName} — ${d.name}` : d.name }}
-          </option>
-        </AppSelect>
-        <div class="grid grid-cols-2 gap-3">
+      <div class="mb-4 space-y-3">
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <AppSelect v-model="printCourierId" :label="t('common.courier')">
+            <option value="">{{ t('common.all') }}</option>
+            <option v-for="c in couriers" :key="c.id" :value="String(c.id)">{{ c.fullName }}</option>
+          </AppSelect>
+          <AppSelect v-model="printStatus" :label="t('common.status')">
+            <option value="">{{ t('common.all') }}</option>
+            <option v-for="s in ORDER_STATUSES" :key="s" :value="s">{{ enumLabel('orderStatus', s) }}</option>
+          </AppSelect>
+          <AppMultiSelect
+            v-model="printRegionIds"
+            :label="t('locations.region')"
+            :options="printRegionOptions"
+            :placeholder="t('common.all')"
+            :all-label="t('common.all')"
+          />
+        </div>
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <AppMultiSelect
+            v-model="printDistrictIds"
+            :label="t('locations.place')"
+            :options="printDistrictOptions"
+            :placeholder="t('common.all')"
+            :all-label="t('common.all')"
+          />
           <AppInput v-model="printFromDate" :label="t('common.from')" type="date" />
           <AppInput v-model="printToDate" :label="t('common.to')" type="date" />
         </div>
@@ -968,42 +1189,56 @@ onMounted(async () => {
       >
         {{ printError }}
       </div>
-      <div v-if="printLoading" class="text-theme-sm text-gray-500 dark:text-gray-400">{{ t('common.loading') }}</div>
-      <p v-else-if="!printOrders.length" class="text-theme-sm text-gray-500 dark:text-gray-400">{{ t('orders.printNone') }}</p>
-      <div v-else class="overflow-hidden rounded-xl border border-gray-200 dark:border-gray-800">
-        <label class="flex items-center gap-3 border-b border-gray-200 px-4 py-3 text-theme-sm font-medium text-gray-700 dark:border-gray-800 dark:text-gray-300">
-          <input
-            type="checkbox"
-            class="size-4 accent-brand-500"
-            :checked="printOrders.every((o) => printSelected.includes(o.id))"
-            @change="togglePrintAll"
-          />
-          {{ t('orders.selectAll') }}
-          <span class="ml-auto text-theme-xs font-normal text-gray-500">{{ t('orders.selectedCount', { count: printSelected.length }) }}</span>
-        </label>
-        <ul class="max-h-80 divide-y divide-gray-100 overflow-y-auto dark:divide-gray-800">
-          <li v-for="o in printOrders" :key="o.id">
-            <label class="flex cursor-pointer items-start gap-3 px-4 py-3 text-theme-sm text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-white/5">
-              <input
-                type="checkbox"
-                class="mt-0.5 size-4 accent-brand-500"
-                :checked="printSelected.includes(o.id)"
-                @change="togglePrinted(o.id)"
-              />
-              <span class="min-w-0 flex-1">
-                <span class="block font-medium text-gray-800 dark:text-white/90">#{{ o.id }} · {{ o.customerName || t('common.empty') }}</span>
-                <span class="block text-theme-xs text-gray-500">
-                  {{ enumLabel('orderStatus', o.orderStatus) }}
-                  · {{ o.customerPhone || t('common.empty') }}
-                  · {{ o.districtName || t('common.empty') }}
-                  · {{ o.courierName || t('common.empty') }}
-                </span>
-              </span>
-              <span class="shrink-0">{{ money(o.totalSum) }}</span>
-            </label>
-          </li>
-        </ul>
+      <div
+        v-if="!printCourierId"
+        class="flex min-h-[min(42vh,360px)] items-center justify-center rounded-xl border border-dashed border-gray-200 px-4 py-10 text-center text-theme-sm text-gray-500 dark:border-gray-800 dark:text-gray-400"
+      >
+        {{ t('orders.printPickCourier') }}
       </div>
+      <div
+        v-else-if="printLoading"
+        class="flex min-h-[min(42vh,360px)] flex-col items-center justify-center gap-3 rounded-xl border border-gray-200 dark:border-gray-800"
+      >
+        <span class="size-8 animate-spin rounded-full border-2 border-gray-200 border-t-brand-500 dark:border-gray-700 dark:border-t-brand-400" />
+        <span class="text-theme-sm text-gray-500 dark:text-gray-400">{{ t('common.loading') }}</span>
+      </div>
+      <p v-else-if="!printOrders.length" class="text-theme-sm text-gray-500 dark:text-gray-400">{{ t('orders.printNone') }}</p>
+      <Transition v-else appear name="print-list">
+        <div :key="printCourierId" class="overflow-hidden rounded-xl border border-gray-200 dark:border-gray-800">
+          <label class="flex items-center gap-3 border-b border-gray-200 px-4 py-3 text-theme-sm font-medium text-gray-700 dark:border-gray-800 dark:text-gray-300">
+            <input
+              type="checkbox"
+              class="size-4 accent-brand-500"
+              :checked="printOrders.every((o) => printSelected.includes(o.id))"
+              @change="togglePrintAll"
+            />
+            {{ t('orders.selectAll') }}
+            <span class="ml-auto text-theme-xs font-normal text-gray-500">{{ t('orders.selectedCount', { count: printSelected.length }) }}</span>
+          </label>
+          <ul class="max-h-[min(52vh,520px)] divide-y divide-gray-100 overflow-y-auto dark:divide-gray-800">
+            <li v-for="o in printOrders" :key="o.id">
+              <label class="flex cursor-pointer items-start gap-3 px-4 py-3 text-theme-sm text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-white/5">
+                <input
+                  type="checkbox"
+                  class="mt-0.5 size-4 accent-brand-500"
+                  :checked="printSelected.includes(o.id)"
+                  @change="togglePrinted(o.id)"
+                />
+                <span class="min-w-0 flex-1">
+                  <span class="block font-medium text-gray-800 dark:text-white/90">#{{ o.id }} · {{ o.customerName || t('common.empty') }}</span>
+                  <span class="block text-theme-xs text-gray-500">
+                    {{ enumLabel('orderStatus', o.orderStatus) }}
+                    · {{ o.customerPhone || t('common.empty') }}
+                    · {{ o.districtName || t('common.empty') }}
+                    · {{ o.courierName || t('common.empty') }}
+                  </span>
+                </span>
+                <span class="shrink-0">{{ money(o.totalSum) }}</span>
+              </label>
+            </li>
+          </ul>
+        </div>
+      </Transition>
 
       <div class="mt-4 flex justify-end gap-2">
         <AppButton variant="secondary" @click="printOpen = false">{{ t('common.cancel') }}</AppButton>
@@ -1014,3 +1249,15 @@ onMounted(async () => {
     </AppModal>
   </div>
 </template>
+
+<style scoped>
+.print-list-enter-active,
+.print-list-appear-active {
+  transition: opacity 0.28s ease, transform 0.28s ease;
+}
+.print-list-enter-from,
+.print-list-appear-from {
+  opacity: 0;
+  transform: translateY(12px);
+}
+</style>

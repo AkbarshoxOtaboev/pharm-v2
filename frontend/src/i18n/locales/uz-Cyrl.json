@@ -1,6 +1,6 @@
 {
   "app": {
-    "name": "PHARM",
+    "name": "Dorigoo",
     "tagline": "Буюртмалар ва етказиб бериш тизими",
     "adminPanel": "Админ панель",
     "menu": "Меню"
@@ -113,6 +113,8 @@
   "auth": {
     "signIn": "Кириш",
     "signInSubtitle": "Тизимга кириш учун логин ва паролингизни киритинг!",
+    "heroTitle": "Омбордан мижозгача — битта тизимда",
+    "heroText": "Дори захираси, буюртмалар, курьерлар ва кассани бир жойдан бошқаринг.",
     "loginPlaceholder": "Логинни киритинг",
     "passwordPlaceholder": "Паролни киритинг",
     "showPassword": "Паролни кўрсатиш",
@@ -260,15 +262,17 @@
     "printChecks": "Чекларни чоп этиш",
     "exportExcel": "Excel юклаш",
     "exportDate": "Excel санаси",
-    "exportHint": "Вилоят ва санани танланг — шу кун буюртмалари чиқади, кейин Excel юклаб олишингиз мумкин",
-    "exportNeedFilters": "Excel учун вилоят ва санани танланг",
+    "exportHint": "Курьер, категория, вилоят, туман, статус ва сана бўйича фильтрланг — буюртмалар чиқади, кейин Excel юклаб олишингиз мумкин",
+    "exportNeedFilters": "Excel учун аввал курьерни танланг",
+    "exportPickCourier": "Курьерни танланг",
     "exportPickRegion": "Вилоятни танланг",
-    "exportNone": "Бу вилоят ва сана бўйича буюртма йўқ",
+    "exportNone": "Бу фильтрда буюртма йўқ",
     "exportOrdersTitle": "Буюртмалар",
     "exportOrdersCount": "Жами: {count}",
-    "printHint": "Курьер бўйича фильтрланг ва керакли буюртмаларни танланг",
+    "printHint": "Курьер, вилоят ва туман бўйича фильтрланг, кейин керакли буюртмаларни танланг",
     "printEmpty": "Чоп этиш учун буюртма танланг",
     "printNone": "Бу фильтрда буюртма йўқ",
+    "printPickCourier": "Буюртмаларни кўриш учун аввал курьерни танланг",
     "printFailed": "Чоп этиш ойнаси очилмади",
     "selectAll": "Барчасини танлаш",
     "selectedCount": "Танланган: {count}",
@@ -389,7 +393,8 @@
     "descriptionPlaceholder": "Маҳсулот ҳақида қисқача...",
     "uploadPhoto": "Расм юклаш",
     "changePhoto": "Расмни алмаштириш",
-    "photoHint": "PNG, JPG ёки WEBP"
+    "photoHint": "PNG, JPG ёки WEBP",
+    "includeInExcel": "Excelга қўшиш"
   },
   "store": {
     "title": "Омбор",

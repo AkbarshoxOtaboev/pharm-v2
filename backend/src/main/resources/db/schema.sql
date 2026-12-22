@@ -421,6 +421,7 @@ CREATE TABLE public.products (
     price numeric(38,2),
     price_cost numeric(38,2),
     sort_number integer,
+    include_in_excel boolean DEFAULT false NOT NULL,
     status character varying(255),
     unit_type character varying(255),
     updated_at date,

@@ -15,6 +15,8 @@ import uz.uwon.pharm.order.export.OrderExportService;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 
@@ -33,14 +35,24 @@ public class OrdersApiController {
             @RequestParam(required = false) String phone,
             @RequestParam(required = false) OrderStatus status,
             @RequestParam(required = false) Long userId,
+            @RequestParam(required = false) List<Long> userIds,
             @RequestParam(required = false) Long regionId,
+            @RequestParam(required = false) List<Long> regionIds,
             @RequestParam(required = false) Long districtId,
+            @RequestParam(required = false) List<Long> districtIds,
+            @RequestParam(required = false) List<Long> categoryIds,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         OrderPageResponse<OrderResponse> result =
-                orderService.getOrders(id, phone, status, fromDate, toDate, page, size, userId, regionId, districtId);
+                orderService.getOrders(
+                        id, phone, status, fromDate, toDate, page, size,
+                        mergeIds(userId, userIds),
+                        mergeIds(regionId, regionIds),
+                        mergeIds(districtId, districtIds),
+                        categoryIds
+                );
         PageMeta meta = PageMeta.builder()
                 .page(result.getPage())
                 .size(size)
@@ -53,10 +65,28 @@ public class OrdersApiController {
     @GetMapping("/export")
     @PreAuthorize("hasAnyRole('ADMIN','OPERATOR')")
     public ResponseEntity<byte[]> exportExcel(
-            @RequestParam Long regionId,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date
+            @RequestParam(required = false) Long regionId,
+            @RequestParam(required = false) List<Long> regionIds,
+            @RequestParam(required = false) List<Long> districtIds,
+            @RequestParam(required = false) List<Long> categoryIds,
+            @RequestParam(required = false) Long userId,
+            @RequestParam(required = false) List<Long> userIds,
+            @RequestParam(required = false) OrderStatus status,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate
     ) {
-        OrderExportService.ExportFile file = orderExportService.export(regionId, date);
+        LocalDate from = fromDate != null ? fromDate : date;
+        LocalDate to = toDate != null ? toDate : date;
+        OrderExportService.ExportFile file = orderExportService.export(
+                mergeIds(regionId, regionIds),
+                districtIds,
+                mergeIds(userId, userIds),
+                categoryIds,
+                status,
+                from,
+                to
+        );
         String encoded = URLEncoder.encode(file.filename(), StandardCharsets.UTF_8).replace("+", "%20");
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + file.filename() + "\"; filename*=UTF-8''" + encoded)
@@ -68,6 +98,17 @@ public class OrdersApiController {
     @GetMapping("/{id}")
     public ApiResponse<OrderDetailResponse> detail(@PathVariable Long id) {
         return ApiResponse.ok(orderService.orderDetailResponses(id));
+    }
+
+    private static List<Long> mergeIds(Long single, List<Long> many) {
+        LinkedHashSet<Long> ids = new LinkedHashSet<>();
+        if (single != null) ids.add(single);
+        if (many != null) {
+            for (Long value : many) {
+                if (value != null) ids.add(value);
+            }
+        }
+        return ids.isEmpty() ? null : new ArrayList<>(ids);
     }
 
     @PostMapping

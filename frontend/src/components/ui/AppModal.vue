@@ -1,5 +1,7 @@
 <script setup lang="ts">
-defineProps<{ title?: string; open: boolean }>()
+withDefaults(defineProps<{ title?: string; open: boolean; size?: 'md' | 'lg' }>(), {
+  size: 'md',
+})
 defineEmits<{ close: [] }>()
 </script>
 
@@ -11,7 +13,8 @@ defineEmits<{ close: [] }>()
     >
       <div class="absolute inset-0 bg-gray-900/40" @click="$emit('close')" />
       <div
-        class="relative z-10 max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-gray-200 bg-white p-6 shadow-theme-md dark:border-gray-800 dark:bg-gray-dark"
+        class="relative z-10 w-full overflow-y-auto rounded-2xl border border-gray-200 bg-white p-6 shadow-theme-md dark:border-gray-800 dark:bg-gray-dark"
+        :class="size === 'lg' ? 'max-h-[95vh] min-h-[min(86vh,820px)] max-w-5xl' : 'max-h-[90vh] max-w-2xl'"
       >
         <div class="mb-4 flex items-center justify-between gap-3">
           <h2 class="flex items-center gap-2.5 text-lg font-semibold text-gray-800 dark:text-white/90">

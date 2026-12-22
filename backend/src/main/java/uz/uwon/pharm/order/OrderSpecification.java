@@ -4,9 +4,12 @@ import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.jpa.domain.Specification;
+import uz.uwon.pharm.category.Category;
 import uz.uwon.pharm.customer.Customer;
 import uz.uwon.pharm.location.District;
 import uz.uwon.pharm.location.Region;
+import uz.uwon.pharm.orderitem.OrderItem;
+import uz.uwon.pharm.product.Product;
 import uz.uwon.pharm.users.User;
 
 import java.time.LocalDate;
@@ -22,9 +25,10 @@ public class OrderSpecification {
             OrderStatus status,
             LocalDate from,
             LocalDate to,
-            Long userId,
-            Long regionId,
-            Long districtId
+            List<Long> userIds,
+            List<Long> regionIds,
+            List<Long> districtIds,
+            List<Long> categoryIds
     ) {
         return (root, query, cb) -> {
 
@@ -59,22 +63,28 @@ public class OrderSpecification {
                         to.atTime(23, 59, 59)
                 ));
             }
-            // 🔥 USER FILTER
-            if (userId != null) {
+            if (userIds != null && !userIds.isEmpty()) {
                 Join<Order, User> userJoin = root.join("user", JoinType.LEFT);
-                predicates.add(cb.equal(userJoin.get("id"), userId));
+                predicates.add(userJoin.get("id").in(userIds));
             }
 
-            if (regionId != null) {
+            if (regionIds != null && !regionIds.isEmpty()) {
                 Join<Order, Region> regionJoin = root.join("region", JoinType.LEFT);
-                predicates.add(cb.equal(regionJoin.get("id"), regionId));
+                predicates.add(regionJoin.get("id").in(regionIds));
             }
 
-            if (districtId != null) {
+            if (districtIds != null && !districtIds.isEmpty()) {
                 Join<Order, District> districtJoin = root.join("district", JoinType.LEFT);
-                predicates.add(cb.equal(districtJoin.get("id"), districtId));
+                predicates.add(districtJoin.get("id").in(districtIds));
             }
 
+            if (categoryIds != null && !categoryIds.isEmpty()) {
+                if (query != null) query.distinct(true);
+                Join<Order, OrderItem> itemJoin = root.join("orderItems", JoinType.INNER);
+                Join<OrderItem, Product> productJoin = itemJoin.join("product", JoinType.INNER);
+                Join<Product, Category> categoryJoin = productJoin.join("category", JoinType.INNER);
+                predicates.add(categoryJoin.get("id").in(categoryIds));
+            }
 
             return cb.and(predicates.toArray(new Predicate[0]));
         };

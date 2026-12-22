@@ -2,6 +2,8 @@
 import { useRouter, RouterView } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth.store'
+import BrandMark from '@/components/ui/BrandMark.vue'
+import BrandName from '@/components/ui/BrandName.vue'
 import ThemeToggle from '@/components/layout/ThemeToggle.vue'
 import LocaleSwitcher from '@/components/layout/LocaleSwitcher.vue'
 import { enumLabel } from '@/i18n'
@@ -21,12 +23,8 @@ async function onLogout() {
     <header class="border-b border-gray-200 bg-white px-4 py-3 md:px-6 dark:border-gray-800 dark:bg-gray-dark">
       <div class="mx-auto flex max-w-screen-2xl items-center justify-between">
         <div class="flex items-center gap-2">
-          <span
-            class="flex size-9 items-center justify-center rounded-xl bg-brand-500 text-sm font-bold text-white"
-          >
-            P
-          </span>
-          <strong class="text-gray-800 dark:text-white/90">{{ t('app.name') }}</strong>
+          <BrandMark class="size-9 shrink-0 text-brand-500" />
+          <BrandName />
         </div>
         <div class="flex items-center gap-3">
           <span class="text-theme-sm text-gray-600 dark:text-gray-400">

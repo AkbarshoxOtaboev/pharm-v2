@@ -18,6 +18,7 @@ public class ProductResponse {
     private CategoryResponse categoryResponse;
     private Long subCategoryId;
     private Integer sortNumber;
+    private Boolean includeInExcel;
     private Status status;
     private String description;
     private String photo;
@@ -28,7 +29,7 @@ public class ProductResponse {
         return unitType.getLabel();
     }
 
-    public ProductResponse(Long id, String name, BigDecimal price, BigDecimal priceCost, CategoryResponse categoryResponse, Long subCategoryId, Integer sortNumber, Status status, String description, String photo, UnitType unitType) {
+    public ProductResponse(Long id, String name, BigDecimal price, BigDecimal priceCost, CategoryResponse categoryResponse, Long subCategoryId, Integer sortNumber, Boolean includeInExcel, Status status, String description, String photo, UnitType unitType) {
         this.id = id;
         this.name = name;
         this.price = price;
@@ -36,6 +37,7 @@ public class ProductResponse {
         this.categoryResponse = categoryResponse;
         this.subCategoryId = subCategoryId;
         this.sortNumber = sortNumber;
+        this.includeInExcel = includeInExcel;
         this.status = status;
         this.description = description;
         this.photo = photo;

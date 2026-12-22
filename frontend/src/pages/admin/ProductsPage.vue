@@ -9,6 +9,7 @@ import {
   fetchProducts,
   searchProducts,
   updateProduct,
+  updateProductExcel,
 } from '@/api/products.api'
 import AppBadge from '@/components/ui/AppBadge.vue'
 import AppButton from '@/components/ui/AppButton.vue'
@@ -48,6 +49,7 @@ const photoFile = ref<File | null>(null)
 const photoPreview = ref('')
 const existingPhoto = ref('')
 const brokenPhotos = reactive(new Set<number>())
+const excelPending = reactive(new Set<number>())
 
 const form = reactive({
   name: '',
@@ -205,6 +207,21 @@ async function save() {
   }
 }
 
+async function toggleExcel(p: ProductResponse) {
+  if (excelPending.has(p.id)) return
+  const next = !p.includeInExcel
+  excelPending.add(p.id)
+  error.value = ''
+  try {
+    await updateProductExcel(p.id, next)
+    p.includeInExcel = next
+  } catch (e) {
+    error.value = apiError(e, 'errors.saveFailed')
+  } finally {
+    excelPending.delete(p.id)
+  }
+}
+
 async function onDelete(p: ProductResponse) {
   if (!confirm(t('common.confirmDeleteNamed', { name: p.name }))) return
   try {
@@ -279,6 +296,7 @@ onBeforeUnmount(() => setPhoto(null))
         <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('products.category') }}</th>
         <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.unit') }}</th>
         <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.status') }}</th>
+        <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('products.includeInExcel') }}</th>
         <th class="px-5 py-3 text-right text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.actions') }}</th>
       </template>
       <tr v-for="p in products" :key="p.id">
@@ -308,6 +326,29 @@ onBeforeUnmount(() => setPhoto(null))
         <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ enumLabel('unitType', p.unitType, t('common.empty')) }}</td>
         <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">
           <AppBadge :tone="statusTone(p.status)">{{ enumLabel('status', p.status, t('common.empty')) }}</AppBadge>
+        </td>
+        <td class="px-5 py-3">
+          <button
+            type="button"
+            role="switch"
+            class="relative inline-flex h-6 w-11 shrink-0 rounded-full transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:cursor-not-allowed dark:focus-visible:ring-offset-gray-900"
+            :class="[
+              p.includeInExcel
+                ? 'bg-success-500 hover:bg-success-600'
+                : 'bg-gray-300 hover:bg-gray-400 dark:bg-gray-700 dark:hover:bg-gray-600',
+              excelPending.has(p.id) ? 'opacity-60' : '',
+            ]"
+            :aria-checked="Boolean(p.includeInExcel)"
+            :aria-label="t('products.includeInExcel')"
+            :title="t('products.includeInExcel')"
+            :disabled="excelPending.has(p.id)"
+            @click="toggleExcel(p)"
+          >
+            <span
+              class="pointer-events-none absolute top-0.5 left-0.5 size-5 rounded-full bg-white shadow-sm transition-transform duration-200"
+              :class="p.includeInExcel ? 'translate-x-5' : 'translate-x-0'"
+            />
+          </button>
         </td>
         <td class="px-5 py-3">
           <div class="flex items-center justify-end gap-2">

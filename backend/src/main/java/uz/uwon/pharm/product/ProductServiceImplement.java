@@ -40,6 +40,7 @@ public class ProductServiceImplement implements ProductService {
                 .category(categoryRepository.findById(dto.getCategoryId()).orElseThrow(() -> new NotFoundException("Category not found with id" + dto.getCategoryId())))
                 .subCategory(subCategoryRepository.findById(dto.getSubCategoryId()).orElseThrow(() -> new NotFoundException("Subcategory not found with id" + dto.getSubCategoryId())))
                 .sortNumber(dto.getSortNumber())
+                .includeInExcel(false)
                 .status(Status.ACTIVE)
                 .description(dto.getDescription())
                 .photo(storageService.store(dto.getPhoto()))
@@ -133,6 +134,13 @@ public class ProductServiceImplement implements ProductService {
         product.setStatus(Status.DELETED);
     }
 
+    @Override
+    public void setIncludeInExcel(Long productId, boolean includeInExcel) {
+        Product product = repository.findProductByIdAndStatus(productId, Status.ACTIVE)
+                .orElseThrow(() -> new NotFoundException("Product not found with id" + productId));
+        product.setIncludeInExcel(includeInExcel);
+    }
+
     private ProductResponse mapToProduct(Product product) {
         return new ProductResponse(
                 product.getId(),
@@ -142,6 +150,7 @@ public class ProductServiceImplement implements ProductService {
                 mapToCategoryResponse(product.getCategory()),
                 product.getSubCategory().getId(),
                 product.getSortNumber(),
+                Boolean.TRUE.equals(product.getIncludeInExcel()),
                 product.getStatus(),
                 product.getDescription(),
                 product.getPhoto(),
@@ -166,6 +175,7 @@ public class ProductServiceImplement implements ProductService {
                 p.getCategory() != null ? mapToCategoryResponse(p.getCategory()) : null,
                 p.getSubCategory() != null ? p.getSubCategory().getId() : null,
                 p.getSortNumber(),
+                Boolean.TRUE.equals(p.getIncludeInExcel()),
                 p.getStatus(),
                 p.getDescription(),
                 p.getPhoto(),

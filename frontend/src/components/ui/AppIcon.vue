@@ -17,6 +17,10 @@ defineProps<{ name: string }>()
       <circle cx="12" cy="8" r="4" />
       <path d="M4 21C4 17.13 7.58 14 12 14C16.42 14 20 17.13 20 21" />
     </template>
+    <template v-else-if="name === 'lock'">
+      <rect x="4.5" y="10.5" width="15" height="10" rx="2.5" />
+      <path d="M8 10.5V7.5C8 5.29 9.79 3.5 12 3.5C14.21 3.5 16 5.29 16 7.5V10.5M12 14.5V16.5" />
+    </template>
     <template v-else-if="name === 'phone'">
       <path d="M5 4H9L11 9L8.5 10.5C9.57 12.67 11.33 14.43 13.5 15.5L15 13L20 15V19C20 20.1 19.1 21 18 21C9.72 20.5 3.5 14.28 3 6C3 4.9 3.9 4 5 4Z" />
     </template>
@@ -148,6 +152,9 @@ defineProps<{ name: string }>()
     </template>
     <template v-else-if="name === 'chevron-right'">
       <path d="M9 6L15 12L9 18" />
+    </template>
+    <template v-else-if="name === 'chevron-down'">
+      <path d="M6 9L12 15L18 9" />
     </template>
     <template v-else-if="name === 'search'">
       <circle cx="11" cy="11" r="7" />

@@ -132,10 +132,18 @@ function ensureStyle() {
       #${HOST_ID}, #${HOST_ID} * { color: #111 !important; }
       #${HOST_ID} .receipt {
         width: 100%;
-        margin: 0 0 4mm;
+        margin: 0;
         page-break-inside: avoid;
         break-inside: avoid;
         font: 11px/1.3 Arial, sans-serif;
+      }
+      #${HOST_ID} .cut {
+        margin: 4mm 0;
+        border: 0;
+        border-top: 1.5px dashed #111;
+        height: 0;
+        page-break-inside: avoid;
+        break-inside: avoid;
       }
       #${HOST_ID} .head {
         display: flex;
@@ -181,7 +189,9 @@ export function printOrderReceipts(orders: OrderDetailResponse[], labels: Receip
     host.id = HOST_ID
     document.body.appendChild(host)
   }
-  host.innerHTML = orders.map((order) => receiptHtml(order, labels)).join('')
+  host.innerHTML = orders
+    .map((order) => receiptHtml(order, labels))
+    .join('<div class="cut" aria-hidden="true"></div>')
   const clear = () => {
     host.innerHTML = ''
     window.removeEventListener('afterprint', clear)

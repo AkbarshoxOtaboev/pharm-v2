@@ -61,4 +61,14 @@ public class ProductsApiController {
         productService.delete(id);
         return ApiResponse.ok(null);
     }
+
+    @PatchMapping("/{id}/excel")
+    public ApiResponse<Void> setIncludeInExcel(
+            @PathVariable Long id,
+            @RequestBody java.util.Map<String, Boolean> body
+    ) {
+        Boolean include = body != null ? body.get("includeInExcel") : null;
+        productService.setIncludeInExcel(id, Boolean.TRUE.equals(include));
+        return ApiResponse.ok(null);
+    }
 }

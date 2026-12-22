@@ -39,7 +39,18 @@ public class OrderExportCatalogFactory {
     private final OrderExportProperties properties;
 
     public OrderExportCatalog build() {
-        List<Product> active = productRepository.findAllProductByStatusOrderBySortNumberAsc(Status.ACTIVE);
+        return build(null);
+    }
+
+    public OrderExportCatalog build(List<Long> categoryIds) {
+        List<Product> active = productRepository.findAllProductByStatusOrderBySortNumberAsc(Status.ACTIVE).stream()
+                .filter(p -> Boolean.TRUE.equals(p.getIncludeInExcel()))
+                .toList();
+        if (categoryIds != null && !categoryIds.isEmpty()) {
+            active = active.stream()
+                    .filter(p -> p.getCategory() != null && categoryIds.contains(p.getCategory().getId()))
+                    .toList();
+        }
 
         List<Product> paidProducts = pickProducts(properties.getProductIds(), active, PRODUCT_COLS.length);
         List<Product> giftSource = properties.getGiftProductIds() != null && !properties.getGiftProductIds().isEmpty()
@@ -70,7 +81,7 @@ public class OrderExportCatalogFactory {
             }
             return picked;
         }
-        return orderByPreferred(fallbackOrdered, limit);
+        return fallbackOrdered.stream().limit(limit).toList();
     }
 
     private static List<Product> orderByPreferred(List<Product> products, int limit) {

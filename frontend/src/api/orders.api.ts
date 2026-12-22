@@ -51,8 +51,12 @@ export interface OrderListParams {
   phone?: string
   status?: OrderStatus
   userId?: number
+  userIds?: number[]
   regionId?: number
   districtId?: number
+  regionIds?: number[]
+  districtIds?: number[]
+  categoryIds?: number[]
   fromDate?: string
   toDate?: string
   page?: number
@@ -66,14 +70,28 @@ export interface OrderDeliveredInfoResponse {
 }
 
 export async function fetchOrders(params: OrderListParams = {}) {
-  const { data } = await api.get<ApiResponse<OrderResponse[]>>('/orders', { params })
+  const { data } = await api.get<ApiResponse<OrderResponse[]>>('/orders', {
+    params,
+    paramsSerializer: { indexes: null },
+  })
   return data
 }
 
-/** Viloyat + sana bo‘yicha buyurtmalar Excel (.xlsx) yuklab olish. */
-export async function downloadOrdersExcel(params: { regionId: number; date: string }) {
+export interface OrderExcelParams {
+  userIds?: number[]
+  regionIds?: number[]
+  districtIds?: number[]
+  categoryIds?: number[]
+  status?: OrderStatus
+  fromDate: string
+  toDate: string
+}
+
+/** Filtrlangan buyurtmalar Excel (.xlsx) yuklab olish. */
+export async function downloadOrdersExcel(params: OrderExcelParams) {
   const res = await api.get<Blob>('/orders/export', {
     params,
+    paramsSerializer: { indexes: null },
     responseType: 'blob',
   })
   const contentType = String(res.headers['content-type'] || '')
@@ -89,7 +107,7 @@ export async function downloadOrdersExcel(params: { regionId: number; date: stri
     throw new Error(message)
   }
   const disposition = res.headers['content-disposition'] as string | undefined
-  let filename = `orders_${params.date}.xlsx`
+  let filename = `orders_${params.fromDate}_${params.toDate}.xlsx`
   const star = disposition?.match(/filename\*=UTF-8''([^;]+)/i)
   const plain = disposition?.match(/filename="?([^";]+)"?/i)
   if (star?.[1]) filename = decodeURIComponent(star[1].trim())

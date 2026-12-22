@@ -44,3 +44,8 @@ export async function deleteProduct(id: number) {
   const { data } = await api.delete<ApiResponse<null>>(`/products/${id}`)
   return data
 }
+
+export async function updateProductExcel(id: number, includeInExcel: boolean) {
+  const { data } = await api.patch<ApiResponse<null>>(`/products/${id}/excel`, { includeInExcel })
+  return data
+}

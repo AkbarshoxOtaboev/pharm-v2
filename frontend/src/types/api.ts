@@ -306,6 +306,7 @@ export interface ProductResponse {
   categoryResponse?: CategoryResponse
   subCategoryId?: number
   sortNumber?: number
+  includeInExcel?: boolean
   status?: Status
   description?: string
   photo?: string
