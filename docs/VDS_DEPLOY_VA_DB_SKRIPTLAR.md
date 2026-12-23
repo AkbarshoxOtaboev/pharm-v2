@@ -133,6 +133,17 @@ docker compose ps
 
 Volume’lar saqlanib qoladi: baza, Redis va yuklangan fayllar o‘chmaydi.
 
+VDS soati `Asia/Tashkent` bo‘lishi kerak:
+
+```bash
+timedatectl set-timezone Asia/Tashkent
+date
+docker compose exec api date
+docker compose exec postgres psql -U dorigoo -d dorigoo_db -c "SHOW timezone; SELECT now(), localtimestamp;"
+```
+
+Agar eski yozuvlar UTC da saqlangan bo‘lsa, `backend/src/main/resources/db/timezone_tashkent.sql` ni faqat bir marta ishga tushiring.
+
 ---
 
 ## 5. Log va boshqarish

@@ -10,6 +10,8 @@ spring:
     multipart:
       max-file-size: 30MB
       max-request-size: 30MB
+  jackson:
+    time-zone: Asia/Tashkent
   jpa:
     hibernate:
       # validate — mavjud DB strukturasini o'zgartirmaydi
@@ -18,6 +20,8 @@ spring:
     properties:
       hibernate:
         format_sql: true
+        jdbc:
+          time_zone: Asia/Tashkent
     open-in-view: false
   data:
     redis:

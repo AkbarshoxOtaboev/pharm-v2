@@ -15,7 +15,14 @@ RUN mvn -B -DskipTests package
 
 FROM eclipse-temurin:21-jre-jammy
 WORKDIR /app
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends tzdata \
+    && ln -snf /usr/share/zoneinfo/Asia/Tashkent /etc/localtime \
+    && echo Asia/Tashkent > /etc/timezone \
+    && rm -rf /var/lib/apt/lists/*
 COPY --from=api /src/backend/target/pharm-api-0.0.1-SNAPSHOT.jar /app/app.jar
 EXPOSE 8080
+ENV TZ=Asia/Tashkent
+ENV JAVA_TOOL_OPTIONS="-Duser.timezone=Asia/Tashkent"
 ENV SPRING_PROFILES_ACTIVE=prod
 ENTRYPOINT ["java", "-Xms256m", "-Xmx1024m", "-jar", "/app/app.jar"]

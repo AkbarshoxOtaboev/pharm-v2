@@ -3,6 +3,13 @@ spring:
     name: pharm-api
   profiles:
     active: dev
+  jackson:
+    time-zone: Asia/Tashkent
+  jpa:
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: Asia/Tashkent
 
 app:
   jwt:
