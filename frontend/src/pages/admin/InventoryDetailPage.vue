@@ -18,7 +18,7 @@ import AppSelect from '@/components/ui/AppSelect.vue'
 import DataTable from '@/components/ui/DataTable.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import StatCard from '@/components/ui/StatCard.vue'
-import type { InventoryLineResponse, InventorySessionResponse } from '@/types/api'
+import type { InventorySessionResponse } from '@/types/api'
 import { apiError, dateTime, isoDate, statusTone } from '@/utils/format'
 
 const { t } = useI18n()
@@ -75,22 +75,17 @@ async function load() {
 }
 
 function payload(onlyFilled: boolean) {
-  return (session.value?.lines || [])
-    .map((line) => {
-      const draft = drafts[line.id]
-      const quantity = String(draft?.quantity ?? '').trim()
-      if (!quantity) return null
-      return {
-        lineId: line.id,
-        quantity: Number(quantity),
-        reason: String(draft?.reason ?? '').trim() || undefined,
-      }
-    })
-    .filter((item): item is { lineId: number; quantity: number; reason?: string } => {
-      if (!item) return false
-      if (!onlyFilled) return true
-      return Number.isFinite(item.quantity)
-    })
+  const items: { lineId: number; quantity: number; reason?: string }[] = []
+  for (const line of session.value?.lines || []) {
+    const draft = drafts[line.id]
+    const quantity = String(draft?.quantity ?? '').trim()
+    if (!quantity) continue
+    const parsed = Number(quantity)
+    if (onlyFilled && !Number.isFinite(parsed)) continue
+    const reason = String(draft?.reason ?? '').trim()
+    items.push(reason ? { lineId: line.id, quantity: parsed, reason } : { lineId: line.id, quantity: parsed })
+  }
+  return items
 }
 
 async function saveCounts() {
@@ -173,7 +168,7 @@ async function cancel() {
   }
 }
 
-function qty(line: InventoryLineResponse, value?: number | null) {
+function qty(value?: number | null) {
   if (value == null) return t('common.empty')
   return String(value)
 }
@@ -312,8 +307,8 @@ onMounted(load)
         <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ enumLabel('inventoryLocation', line.location) }}</td>
         <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ line.courierName || t('common.empty') }}</td>
         <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ line.productName }}</td>
-        <td v-if="!counting" class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ qty(line, line.systemQty) }}</td>
-        <td v-if="!counting" class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ qty(line, line.reservedQty) }}</td>
+        <td v-if="!counting" class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ qty(line.systemQty) }}</td>
+        <td v-if="!counting" class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ qty(line.reservedQty) }}</td>
         <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">
           <input
             v-if="counting && drafts[line.id]"
@@ -323,7 +318,7 @@ onMounted(load)
             step="0.01"
             class="h-10 w-28 rounded-lg border border-gray-300 bg-transparent px-3 text-theme-sm dark:border-gray-700"
           />
-          <span v-else>{{ qty(line, line.countedQty) }}</span>
+          <span v-else>{{ qty(line.countedQty) }}</span>
         </td>
         <td v-if="!counting" class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">
           <input
@@ -334,10 +329,10 @@ onMounted(load)
             step="0.01"
             class="h-10 w-28 rounded-lg border border-gray-300 bg-transparent px-3 text-theme-sm dark:border-gray-700"
           />
-          <span v-else>{{ qty(line, line.recountQty) }}</span>
+          <span v-else>{{ qty(line.recountQty) }}</span>
         </td>
         <td v-if="!counting" class="px-5 py-3 text-theme-sm" :class="line.mismatch ? 'text-warning-600' : 'text-gray-700 dark:text-gray-300'">
-          {{ qty(line, line.variance) }}
+          {{ qty(line.variance) }}
         </td>
         <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">
           <input
