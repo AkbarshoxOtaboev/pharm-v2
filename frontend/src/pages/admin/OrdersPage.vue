@@ -171,6 +171,7 @@ const detailOpen = ref(false)
 const detailLoading = ref(false)
 const detailError = ref('')
 const detail = ref<OrderDetailResponse | null>(null)
+const detailNotes = ref<OrderDeliveredInfoResponse[]>([])
 const statusSaving = ref(false)
 const newStatus = ref('')
 
@@ -349,9 +350,11 @@ async function openDetail(id: number) {
   detailLoading.value = true
   detailError.value = ''
   detail.value = null
+  detailNotes.value = []
   try {
-    const res = await fetchOrder(id)
+    const [res, notesRes] = await Promise.all([fetchOrder(id), fetchOrderComments(id)])
     detail.value = res.data
+    detailNotes.value = notesRes.data || []
     newStatus.value = res.data?.status || ''
   } catch (e) {
     detailError.value = apiError(e, 'errors.loadOrderDetail')
@@ -994,6 +997,36 @@ onMounted(async () => {
             </tbody>
           </table>
         </div>
+
+        <h3 class="mb-2 mt-4 text-theme-sm font-semibold text-gray-800 dark:text-white/90">{{ t('orders.deliveryNotes') }}</h3>
+        <div v-if="!detailNotes.length" class="text-theme-sm text-gray-500 dark:text-gray-400">
+          {{ t('orders.noDeliveryNotes') }}
+        </div>
+        <div v-else class="space-y-3">
+          <div
+            v-for="(note, idx) in detailNotes"
+            :key="idx"
+            class="rounded-xl border border-gray-200 p-4 dark:border-gray-800"
+          >
+            <p class="text-theme-xs text-gray-400">{{ note.createdAt ? dateTime(note.createdAt) : t('common.empty') }}</p>
+            <p class="mt-2 text-theme-sm text-gray-800 dark:text-gray-200">
+              {{ note.comment || t('common.empty') }}
+            </p>
+            <a
+              v-if="fileUrl(note.image)"
+              :href="fileUrl(note.image)"
+              target="_blank"
+              rel="noopener"
+              class="mt-3 block"
+            >
+              <img
+                :src="fileUrl(note.image)"
+                :alt="t('common.photo')"
+                class="max-h-80 w-full rounded-lg object-contain bg-gray-50 dark:bg-white/[0.03]"
+              />
+            </a>
+          </div>
+        </div>
       </template>
     </AppModal>
 
@@ -1018,16 +1051,23 @@ onMounted(async () => {
           :key="idx"
           class="rounded-xl border border-gray-200 p-4 dark:border-gray-800"
         >
-          <p class="text-theme-xs text-gray-400">{{ c.createdAt || t('common.empty') }}</p>
+          <p class="text-theme-xs text-gray-400">{{ c.createdAt ? dateTime(c.createdAt) : t('common.empty') }}</p>
           <p class="mt-2 text-theme-sm text-gray-800 dark:text-gray-200">
             {{ c.comment || t('common.empty') }}
           </p>
-          <img
+          <a
             v-if="fileUrl(c.image)"
-            :src="fileUrl(c.image)"
-            :alt="t('common.photo')"
-            class="mt-3 max-h-64 w-full rounded-lg object-contain bg-gray-50 dark:bg-white/[0.03]"
-          />
+            :href="fileUrl(c.image)"
+            target="_blank"
+            rel="noopener"
+            class="mt-3 block"
+          >
+            <img
+              :src="fileUrl(c.image)"
+              :alt="t('common.photo')"
+              class="max-h-80 w-full rounded-lg object-contain bg-gray-50 dark:bg-white/[0.03]"
+            />
+          </a>
         </div>
       </div>
     </AppModal>

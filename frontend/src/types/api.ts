@@ -374,6 +374,8 @@ export interface CourierStockResponse {
   unitType?: UnitType
   inOrders?: number
   inOrdersCount?: number
+  /** Free quantity + quantity currently held by active orders. */
+  totalQuantity?: number
 }
 
 export interface CourierStockDTO {
@@ -452,6 +454,52 @@ export interface DailyCashDTO {
   totalSum?: number
   ordersCount?: number
   [key: string]: unknown
+}
+
+export type InventoryScope = 'WAREHOUSE' | 'COURIER' | 'FULL'
+export type InventoryStatus = 'COUNTING' | 'REVIEW' | 'APPROVED' | 'CANCELLED'
+export type InventoryLocation = 'WAREHOUSE' | 'COURIER'
+
+export interface InventoryLineResponse {
+  id: number
+  location: InventoryLocation
+  courierId?: number
+  courierName?: string
+  productId: number
+  productName?: string
+  unitType?: string
+  systemQty?: number | null
+  reservedQty?: number | null
+  countedQty?: number | null
+  recountQty?: number | null
+  finalQty?: number | null
+  variance?: number | null
+  reason?: string | null
+  countedAt?: string | null
+  mismatch?: boolean
+}
+
+export interface InventorySessionResponse {
+  id: number
+  scope: InventoryScope
+  courierId?: number
+  courierName?: string
+  status: InventoryStatus
+  comment?: string
+  createdByName?: string
+  approvedByName?: string
+  createdAt?: string
+  snapshotAt?: string
+  submittedAt?: string
+  approvedAt?: string
+  cancelledAt?: string
+  lineCount: number
+  countedCount: number
+  mismatchCount: number
+  shortageQty?: number
+  surplusQty?: number
+  blind?: boolean
+  lines?: InventoryLineResponse[]
 }
 
 export interface SaleLogResponse {

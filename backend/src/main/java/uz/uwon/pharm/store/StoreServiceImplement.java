@@ -11,6 +11,7 @@ import uz.uwon.pharm.orderitem.OrderItemRepository;
 import uz.uwon.pharm.product.Product;
 import uz.uwon.pharm.product.ProductRepository;
 import uz.uwon.pharm.product.UnitType;
+import uz.uwon.pharm.inventory.InventoryLockService;
 import uz.uwon.pharm.storeHistory.StoreHistory;
 import uz.uwon.pharm.storeHistory.StoreHistoryRepository;
 import uz.uwon.pharm.utils.Status;
@@ -31,9 +32,11 @@ public class StoreServiceImplement implements StoreService {
     private final StoreHistoryRepository historyRepository;
     private final CourierStockRepository courierStockRepository;
     private final OrderItemRepository orderItemRepository;
+    private final InventoryLockService inventoryLockService;
 
     @Override
     public void saveArrivalProduct(Long storeId, StoreDTO dto) {
+        inventoryLockService.assertWarehouseOpen();
         log.info("Finding store by id {}", storeId);
         Store store = repository.findByIdAndStatus(storeId, Status.ACTIVE).orElseThrow(()->new NotFoundException("Store not found with id " + storeId));
         BigDecimal quantity = store.getQuantity().add(dto.getQuantity());

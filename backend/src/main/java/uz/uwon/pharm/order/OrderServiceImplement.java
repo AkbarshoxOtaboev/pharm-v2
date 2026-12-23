@@ -18,6 +18,7 @@ import uz.uwon.pharm.customer.Customer;
 import uz.uwon.pharm.customer.CustomerRepository;
 import uz.uwon.pharm.exceptions.BadRequestException;
 import uz.uwon.pharm.exceptions.NotFoundException;
+import uz.uwon.pharm.inventory.InventoryLockService;
 import uz.uwon.pharm.location.District;
 import uz.uwon.pharm.location.LocationService;
 import uz.uwon.pharm.location.Region;
@@ -59,9 +60,11 @@ public class OrderServiceImplement implements OrderService {
     private final SaleLogService saleLogService;
     private final UserService userService;
     private final LocationService locationService;
+    private final InventoryLockService inventoryLockService;
 
     @Override
     public void save(OrderDTO dto) {
+        inventoryLockService.assertCourierOpen(dto.getCourierId());
 
         // =========================
         // 1. CUSTOMER
@@ -252,6 +255,9 @@ public class OrderServiceImplement implements OrderService {
 
         Order order = orderRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Order not found"));
+        if (order.getUser() != null) {
+            inventoryLockService.assertCourierOpen(order.getUser().getId());
+        }
 
         OrderStatus currentStatus = order.getOrderStatus();
         OrderStatus newStatus = OrderStatus.valueOf(status);

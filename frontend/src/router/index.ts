@@ -116,6 +116,16 @@ const router = createRouter({
           component: () => import('@/pages/admin/CourierTransfersPage.vue'),
         },
         {
+          path: 'inventory',
+          name: 'admin-inventory',
+          component: () => import('@/pages/admin/InventoryPage.vue'),
+        },
+        {
+          path: 'inventory/:id',
+          name: 'admin-inventory-detail',
+          component: () => import('@/pages/admin/InventoryDetailPage.vue'),
+        },
+        {
           path: 'cash-register',
           name: 'admin-cash-register',
           component: () => import('@/pages/admin/CashRegisterPage.vue'),

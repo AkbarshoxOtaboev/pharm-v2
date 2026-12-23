@@ -100,6 +100,15 @@ public interface CashRegisterRepository extends JpaRepository<CashRegister, Long
                                 @Param("from") LocalDateTime from,
                                 @Param("to") LocalDateTime to);
 
+    /** Cash the courier has collected since the given moment; an entry is created on delivery. */
+    @Query("""
+    SELECT COALESCE(SUM(c.orderTotalSum), 0) FROM CashRegister c
+    WHERE c.courier.id = :courierId
+      AND c.status = uz.uwon.pharm.utils.Status.ACTIVE
+      AND c.createdAt >= :from
+""")
+    BigDecimal collectedSince(@Param("courierId") Long courierId, @Param("from") LocalDateTime from);
+
     /** Per-courier balance: money still on the courier (all time) and money handed over within [from, to). */
     @Query("""
     SELECT c.courier.id AS courierId,

@@ -4,5 +4,6 @@ public enum StockActionType {
     INCOME,      // поступление
     OUTCOME,     // списание
     SALE,        // продажа
-    RETURN       // возврат
+    RETURN,      // возврат
+    INVENTORY    // inventarizatsiya tuzatishi
 }

@@ -18,6 +18,9 @@ public interface CashRegisterService {
 
     CashSummaryResponse summary(LocalDate from, LocalDate to, Long courierId);
 
+    /** Cash collected by the courier on deliveries made since the start of the given day. */
+    BigDecimal collectedSince(Long courierId, LocalDate from);
+
     CourierPeriodCashResponse periodCash(Long courierId, LocalDate from, LocalDate to);
 
     Page<DailyCashDTO> dailyPage(LocalDate from, LocalDate to, int page, int size);

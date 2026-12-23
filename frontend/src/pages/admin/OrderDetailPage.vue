@@ -3,14 +3,14 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { enumLabel } from '@/i18n'
-import { fetchOrder, updateOrderStatus } from '@/api/orders.api'
+import { fetchOrder, fetchOrderComments, updateOrderStatus, type OrderDeliveredInfoResponse } from '@/api/orders.api'
 import AppBadge from '@/components/ui/AppBadge.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppSelect from '@/components/ui/AppSelect.vue'
 import DataTable from '@/components/ui/DataTable.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import type { OrderDetailResponse, OrderStatus } from '@/types/api'
-import { apiError, money, statusTone } from '@/utils/format'
+import { apiError, dateTime, fileUrl, money, statusTone } from '@/utils/format'
 
 const ORDER_STATUSES: OrderStatus[] = [
   'NEW',
@@ -35,6 +35,7 @@ const router = useRouter()
 const orderId = computed(() => Number(route.params.id))
 
 const detail = ref<OrderDetailResponse | null>(null)
+const notes = ref<OrderDeliveredInfoResponse[]>([])
 const loading = ref(true)
 const error = ref('')
 const newStatus = ref('')
@@ -49,11 +50,16 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const res = await fetchOrder(orderId.value)
+    const [res, notesRes] = await Promise.all([
+      fetchOrder(orderId.value),
+      fetchOrderComments(orderId.value),
+    ])
     detail.value = res.data
+    notes.value = notesRes.data || []
     newStatus.value = res.data?.status || ''
   } catch (e) {
     error.value = apiError(e, 'errors.loadOrder')
+    notes.value = []
   } finally {
     loading.value = false
   }
@@ -154,6 +160,36 @@ onMounted(load)
           <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ item.isBonus ? t('common.yes') : t('common.no') }}</td>
         </tr>
       </DataTable>
+
+      <h2 class="mb-3 mt-6 text-lg font-semibold text-gray-800 dark:text-white/90">{{ t('orders.deliveryNotes') }}</h2>
+      <div v-if="!notes.length" class="text-theme-sm text-gray-500 dark:text-gray-400">
+        {{ t('orders.noDeliveryNotes') }}
+      </div>
+      <div v-else class="space-y-3">
+        <div
+          v-for="(note, idx) in notes"
+          :key="idx"
+          class="rounded-2xl border border-gray-200 bg-white p-5 shadow-theme-xs dark:border-gray-800 dark:bg-white/[0.03]"
+        >
+          <p class="text-theme-xs text-gray-400">{{ note.createdAt ? dateTime(note.createdAt) : t('common.empty') }}</p>
+          <p class="mt-2 text-theme-sm text-gray-800 dark:text-gray-200">
+            {{ note.comment || t('common.empty') }}
+          </p>
+          <a
+            v-if="fileUrl(note.image)"
+            :href="fileUrl(note.image)"
+            target="_blank"
+            rel="noopener"
+            class="mt-3 block"
+          >
+            <img
+              :src="fileUrl(note.image)"
+              :alt="t('common.photo')"
+              class="max-h-96 w-full rounded-lg object-contain bg-gray-50 dark:bg-white/[0.03]"
+            />
+          </a>
+        </div>
+      </div>
     </template>
   </div>
 </template>

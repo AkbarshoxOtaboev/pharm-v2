@@ -85,9 +85,9 @@ function mapBackendMessage(message: string) {
 
 export function statusTone(status?: string) {
   const s = (status || '').toUpperCase()
-  if (['ACTIVE', 'DELIVERED', 'CONFIRMED', 'ON_ADMIN'].includes(s)) return 'success' as const
-  if (['PENDING', 'PROCESSING'].includes(s)) return 'warning' as const
-  if (['NEW', 'SHIPPED'].includes(s)) return 'brand' as const
+  if (['ACTIVE', 'DELIVERED', 'CONFIRMED', 'ON_ADMIN', 'APPROVED'].includes(s)) return 'success' as const
+  if (['PENDING', 'PROCESSING', 'REVIEW'].includes(s)) return 'warning' as const
+  if (['NEW', 'SHIPPED', 'COUNTING'].includes(s)) return 'brand' as const
   if (['CANCELLED', 'DELETED', 'BLOCKED', 'INACTIVE'].includes(s)) return 'error' as const
   return 'gray' as const
 }

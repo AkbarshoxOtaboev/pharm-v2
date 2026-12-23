@@ -43,6 +43,11 @@ public class SaleLogServiceImplement implements SaleLogService {
                 .toList();
     }
 
+    @Override
+    public long countDeliveredSince(Long courierId, LocalDate from) {
+        return repository.countDeliveredSince(courierId, from.atStartOfDay());
+    }
+
     private SaleLogResponse mapToResponse(SaleLog saleLog){
         return new SaleLogResponse(
                 saleLog.getId(),

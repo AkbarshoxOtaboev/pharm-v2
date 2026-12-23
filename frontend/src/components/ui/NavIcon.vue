@@ -102,6 +102,12 @@ defineProps<{ name: string; active?: boolean }>()
       <path d="M12 21C12 21 19 14.5 19 9.5C19 5.63 15.87 2.5 12 2.5C8.13 2.5 5 5.63 5 9.5C5 14.5 12 21 12 21Z" />
       <circle cx="12" cy="9.5" r="2.5" />
     </g>
+    <!-- inventory / clipboard check -->
+    <g v-else-if="name === 'inventory'" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M9 4.5H7.5C6.12 4.5 5 5.62 5 7V19.5C5 20.88 6.12 22 7.5 22H16.5C17.88 22 19 20.88 19 19.5V7C19 5.62 17.88 4.5 16.5 4.5H15" />
+      <rect x="9" y="2.5" width="6" height="4" rx="1.2" />
+      <path d="M9 12.5L11 14.5L15.5 10" />
+    </g>
     <!-- fallback -->
     <circle v-else cx="12" cy="12" r="4" fill="currentColor" />
   </svg>

@@ -8,6 +8,7 @@ import uz.uwon.pharm.category.Category;
 import uz.uwon.pharm.category.CategoryRepository;
 import uz.uwon.pharm.category.CategoryResponse;
 import uz.uwon.pharm.exceptions.NotFoundException;
+import uz.uwon.pharm.inventory.InventoryLockService;
 import uz.uwon.pharm.storage.StorageService;
 import uz.uwon.pharm.store.Store;
 import uz.uwon.pharm.store.StoreRepository;
@@ -29,9 +30,11 @@ public class ProductServiceImplement implements ProductService {
     private final ProductRepository repository;
     private final StoreRepository storeRepository;
     private final StorageService storageService;
+    private final InventoryLockService inventoryLockService;
 
     @Override
     public void save(ProductDTO dto) {
+        inventoryLockService.assertWarehouseOpen();
         log.info("Saving new product, {}", dto.getName());
         Product product = Product.builder()
                 .name(dto.getName())
@@ -128,6 +131,7 @@ public class ProductServiceImplement implements ProductService {
 
     @Override
     public void delete(Long productId) {
+        inventoryLockService.assertWarehouseOpen();
         log.info("Delete product");
         Product product = repository.findProductByIdAndStatus(productId, Status.ACTIVE)
                 .orElseThrow(() -> new NotFoundException("Product not found with id" + productId));

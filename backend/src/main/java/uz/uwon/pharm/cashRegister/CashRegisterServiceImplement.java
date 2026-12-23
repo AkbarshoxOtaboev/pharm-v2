@@ -124,6 +124,12 @@ public class CashRegisterServiceImplement implements CashRegisterService  {
 
     @Override
     @Transactional(readOnly = true)
+    public BigDecimal collectedSince(Long courierId, LocalDate from) {
+        return repository.collectedSince(courierId, from.atStartOfDay());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public CourierPeriodCashResponse periodCash(Long courierId, LocalDate from, LocalDate to) {
         LocalDateTime start = from != null ? from.atStartOfDay() : MIN_DATE;
         LocalDateTime end = to != null ? to.plusDays(1).atStartOfDay() : MAX_DATE;

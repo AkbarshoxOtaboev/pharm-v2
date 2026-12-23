@@ -15,5 +15,7 @@ public interface TableName {
     String COURIER_STOCK_HISTORY = "courier_stock_histories";
     String CASH_REGISTER = "cash_registers";
     String SALE_LOG = "sale_logs";
+    String INVENTORY_SESSIONS = "inventory_sessions";
+    String INVENTORY_LINES = "inventory_lines";
 
 }

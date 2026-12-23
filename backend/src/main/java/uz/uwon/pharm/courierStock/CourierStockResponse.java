@@ -22,4 +22,6 @@ public class CourierStockResponse {
     /** Quantity reserved by the courier's active (not yet delivered) orders. */
     private BigDecimal inOrders;
     private Long inOrdersCount;
+    /** Full on-hand amount: free quantity + quantity currently in active orders. */
+    private BigDecimal totalQuantity;
 }

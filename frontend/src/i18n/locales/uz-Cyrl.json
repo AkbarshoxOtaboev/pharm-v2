@@ -31,7 +31,8 @@
     "profile": "Профил",
     "storeHistory": "Киримлар тарихи",
     "courierTransfers": "Трансферлар тарихи",
-    "acceptedPayments": "Қабул қилинган тўловлар"
+    "acceptedPayments": "Қабул қилинган тўловлар",
+    "inventory": "Инвентаризация"
   },
   "common": {
     "home": "Бош саҳифа",
@@ -178,7 +179,23 @@
       "INCOME": "Кирим",
       "OUTCOME": "Чиқим",
       "SALE": "Сотув",
-      "RETURN": "Қайтариш"
+      "RETURN": "Қайтариш",
+      "INVENTORY": "Инвентаризация"
+    },
+    "inventoryScope": {
+      "WAREHOUSE": "Омбор",
+      "COURIER": "Курьер",
+      "FULL": "Тўлиқ"
+    },
+    "inventoryStatus": {
+      "COUNTING": "Саналмоқда",
+      "REVIEW": "Текширув",
+      "APPROVED": "Тасдиқланган",
+      "CANCELLED": "Бекор қилинган"
+    },
+    "inventoryLocation": {
+      "WAREHOUSE": "Омбор",
+      "COURIER": "Курьер"
     }
   },
   "months": {
@@ -282,6 +299,8 @@
     "titleNumber": "Буюртма #{number}",
     "products": "Маҳсулотлар",
     "noProducts": "Маҳсулотлар йўқ",
+    "deliveryNotes": "Курьер изоҳи ва расми",
+    "noDeliveryNotes": "Курьер изоҳи ёки расми йўқ",
     "changeStatus": "Статусни ўзгартириш",
     "confirmStatusTitle": "Статусни ўзгартириш?",
     "confirmStatusText": "#{id} буюртма статуси «{from}» дан «{to}» га ўзгартирилсинми?",
@@ -720,5 +739,47 @@
     "custom": "Қўлда киритилган оралиқ",
     "current": "Ҳозирги давр",
     "hint": "Суринг ёки тугмаларни босинг"
+  },
+  "inventory": {
+    "title": "Инвентаризация",
+    "subtitle": "Омбор ва курьер сумкасидаги маҳсулотларни санаш",
+    "detailTitle": "Инвентаризация варақаси",
+    "create": "Янги сессия",
+    "createTitle": "Инвентаризация очиш",
+    "scope": "Тури",
+    "open": "Очиш",
+    "empty": "Ҳали инвентаризация йўқ",
+    "progress": "Саналган",
+    "mismatch": "Фарқ",
+    "shortage": "Камомад",
+    "surplus": "Ортиқча",
+    "snapshotAt": "Snapshot",
+    "blindHint": "Санаш пайтида тизимдаги қолдиқ яширин. Йўқ маҳсулот учун 0 ёзинг.",
+    "reviewHint": "Фарқли қаторларни қайта сананг ва сабаб ёзинг. Тасдиқлангач қолдиқ тузатилади.",
+    "freezeHint": "Очиқ сессия давомида тегишли омбор ёки курьер амаллари тўхтатилади.",
+    "countQty": "Саналган",
+    "recountQty": "Қайта санаш",
+    "systemQty": "Тизим",
+    "reservedQty": "Буюртмада",
+    "finalQty": "Якуний",
+    "variance": "Фарқ",
+    "reason": "Сабаб",
+    "location": "Жой",
+    "saveCounts": "Санашни сақлаш",
+    "submit": "Санашни якунлаш",
+    "saveRecount": "Қайта санашни сақлаш",
+    "approve": "Тасдиқлаш",
+    "cancelSession": "Сессияни бекор қилиш",
+    "exportExcel": "Excel юклаш",
+    "excelTitle": "Инвентаризация варақаси",
+    "search": "Маҳсулот қидириш",
+    "allLocations": "Барча жойлар",
+    "createdBy": "Очган",
+    "approvedBy": "Тасдиқлаган",
+    "needCourier": "Курьерни танланг",
+    "confirmApprove": "Қолдиқлар тузатилсинми? Бу амални қайтариб бўлмайди.",
+    "confirmCancel": "Сессия бекор қилинсинми? Қолдиқ ўзгармайди.",
+    "counted": "Саналган",
+    "notCounted": "Саналмаган"
   }
 }

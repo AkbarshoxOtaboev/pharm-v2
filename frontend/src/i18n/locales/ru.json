@@ -31,7 +31,8 @@
     "profile": "Профиль",
     "storeHistory": "История прихода",
     "courierTransfers": "История трансферов",
-    "acceptedPayments": "Принятые платежи"
+    "acceptedPayments": "Принятые платежи",
+    "inventory": "Инвентаризация"
   },
   "common": {
     "home": "Главная",
@@ -178,7 +179,23 @@
       "INCOME": "Приход",
       "OUTCOME": "Расход",
       "SALE": "Продажа",
-      "RETURN": "Возврат"
+      "RETURN": "Возврат",
+      "INVENTORY": "Инвентаризация"
+    },
+    "inventoryScope": {
+      "WAREHOUSE": "Склад",
+      "COURIER": "Курьер",
+      "FULL": "Полная"
+    },
+    "inventoryStatus": {
+      "COUNTING": "Подсчёт",
+      "REVIEW": "Проверка",
+      "APPROVED": "Утверждено",
+      "CANCELLED": "Отменено"
+    },
+    "inventoryLocation": {
+      "WAREHOUSE": "Склад",
+      "COURIER": "Курьер"
     }
   },
   "months": {
@@ -282,6 +299,8 @@
     "titleNumber": "Заказ #{number}",
     "products": "Товары",
     "noProducts": "Нет товаров",
+    "deliveryNotes": "Комментарий и фото курьера",
+    "noDeliveryNotes": "Комментария или фото курьера нет",
     "changeStatus": "Изменить статус",
     "confirmStatusTitle": "Изменить статус?",
     "confirmStatusText": "Статус заказа #{id} изменить с «{from}» на «{to}»?",
@@ -720,5 +739,47 @@
     "custom": "Свой диапазон",
     "current": "Текущий период",
     "hint": "Листайте или нажимайте кнопки"
+  },
+  "inventory": {
+    "title": "Инвентаризация",
+    "subtitle": "Подсчёт товаров на складе и в сумке курьера",
+    "detailTitle": "Лист инвентаризации",
+    "create": "Новая сессия",
+    "createTitle": "Открыть инвентаризацию",
+    "scope": "Тип",
+    "open": "Открыть",
+    "empty": "Инвентаризаций пока нет",
+    "progress": "Посчитано",
+    "mismatch": "Расхождение",
+    "shortage": "Недостача",
+    "surplus": "Излишек",
+    "snapshotAt": "Снимок",
+    "blindHint": "Во время подсчёта системный остаток скрыт. Если товара нет, укажите 0.",
+    "reviewHint": "Пересчитайте строки с расхождением и укажите причину. После утверждения остаток будет исправлен.",
+    "freezeHint": "Пока сессия открыта, связанные операции склада или курьера останавливаются.",
+    "countQty": "Посчитано",
+    "recountQty": "Пересчёт",
+    "systemQty": "Система",
+    "reservedQty": "В заказах",
+    "finalQty": "Итог",
+    "variance": "Разница",
+    "reason": "Причина",
+    "location": "Место",
+    "saveCounts": "Сохранить подсчёт",
+    "submit": "Завершить подсчёт",
+    "saveRecount": "Сохранить пересчёт",
+    "approve": "Утвердить",
+    "cancelSession": "Отменить сессию",
+    "exportExcel": "Скачать Excel",
+    "excelTitle": "Лист инвентаризации",
+    "search": "Поиск товара",
+    "allLocations": "Все места",
+    "createdBy": "Открыл",
+    "approvedBy": "Утвердил",
+    "needCourier": "Выберите курьера",
+    "confirmApprove": "Исправить остатки? Это действие нельзя отменить.",
+    "confirmCancel": "Отменить сессию? Остатки не изменятся.",
+    "counted": "Посчитано",
+    "notCounted": "Не посчитано"
   }
 }

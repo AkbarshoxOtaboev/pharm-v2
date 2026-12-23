@@ -51,6 +51,7 @@ const navGroups = computed(() => [
       { to: '/admin/store-history', label: t('nav.storeHistory'), icon: 'arrivals' },
       { to: '/admin/courier-stock', label: t('nav.courierStock'), icon: 'courier' },
       { to: '/admin/courier-transfers', label: t('nav.courierTransfers'), icon: 'transfers' },
+      { to: '/admin/inventory', label: t('nav.inventory'), icon: 'inventory' },
     ],
   },
   {
@@ -70,6 +71,7 @@ function isActive(to: string) {
 const pageTitle = computed(() => {
   if (route.path.startsWith('/admin/profile')) return t('nav.profile')
   if (route.path.match(/^\/admin\/couriers\/\d+/)) return t('couriers.detailTitle')
+  if (route.path.match(/^\/admin\/inventory\/\d+/)) return t('inventory.detailTitle')
   const items = navGroups.value.flatMap((group) => group.items)
   return items.find((n) => isActive(n.to))?.label || t('app.adminPanel')
 })

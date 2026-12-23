@@ -14,6 +14,7 @@ import uz.uwon.pharm.courierStockHistory.CourierStockHistoryRepository;
 import uz.uwon.pharm.courierStockHistory.CourierStockHistoryResponse;
 import uz.uwon.pharm.courierStockHistory.StockActionType;
 import uz.uwon.pharm.exceptions.NotFoundException;
+import uz.uwon.pharm.inventory.InventoryLockService;
 import uz.uwon.pharm.order.OrderStatus;
 import uz.uwon.pharm.orderitem.OrderItemRepository;
 import uz.uwon.pharm.product.Product;
@@ -46,9 +47,11 @@ public class CourierStockServiceImplement implements CourierStockService{
     private final CourierStockHistoryRepository historyRepository;
     private final UserRepository userRepository;
     private final OrderItemRepository orderItemRepository;
+    private final InventoryLockService inventoryLockService;
 
     @Override
     public void save(CourierStockDTO dto) {
+        inventoryLockService.assertTransferAllowed(dto.getCourierId());
         log.info("Transfer product from stock to courier stock courier id {}", dto.getCourierId());
 
         for (CourierStockItem item : dto.getItems()) {
@@ -126,6 +129,7 @@ public class CourierStockServiceImplement implements CourierStockService{
                         response.setInOrders(r.getQuantity());
                         response.setInOrdersCount(r.getOrdersCount());
                     }
+                    fillTotalQuantity(response);
                     return response;
                 })
                 .toList();
@@ -133,6 +137,7 @@ public class CourierStockServiceImplement implements CourierStockService{
 
     @Override
     public void returnToStore(ReturnDTO dto) {
+        inventoryLockService.assertTransferAllowed(dto.getCourierId());
         if (dto.getQuantity() == null || dto.getQuantity().compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException("Quantity must be greater than 0");
         }
@@ -259,8 +264,15 @@ public class CourierStockServiceImplement implements CourierStockService{
                 price != null ? quantity.multiply(price) : stock.getTotalAmount(),
                 stock.getUnitType(),
                 BigDecimal.ZERO,
-                0L
+                0L,
+                quantity
         );
+    }
+
+    static void fillTotalQuantity(CourierStockResponse response) {
+        BigDecimal free = response.getQuantity() != null ? response.getQuantity() : BigDecimal.ZERO;
+        BigDecimal reserved = response.getInOrders() != null ? response.getInOrders() : BigDecimal.ZERO;
+        response.setTotalQuantity(free.add(reserved));
     }
 
     public CourierStockHistoryResponse toResponse(CourierStockHistory history) {
