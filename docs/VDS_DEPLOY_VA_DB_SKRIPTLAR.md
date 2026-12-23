@@ -1,8 +1,8 @@
 # VDS Deploy (Docker) va Database
 
-Loyiha VDS da Docker Compose orqali ishlaydi. Tashqariga faqat `80` port ochiladi. PostgreSQL, Redis va yuklangan fayllar alohida volume’larda saqlanadi.
+Loyiha VDS da Docker Compose orqali ishlaydi. Tashqariga `8080` port ochiladi. PostgreSQL, Redis va yuklangan fayllar alohida volume’larda saqlanadi.
 
-Hozir kirish VDS IP orqali: `http://VDS_IP`. Domen keyin ulanadi.
+Hozir kirish VDS IP orqali: `http://VDS_IP:8080`. Domen keyin ulanadi.
 
 > Parollar hujjatga yozilmagan. Ularni faqat serverdagi `.env` faylida saqlang.
 
@@ -48,11 +48,11 @@ docker compose version
 sudo docker run --rm hello-world
 ```
 
-Firewall bo‘lsa, `80` portni oching:
+Firewall bo‘lsa, `8080` portni oching:
 
 ```bash
 sudo ufw allow OpenSSH
-sudo ufw allow 80/tcp
+sudo ufw allow 8080/tcp
 sudo ufw --force enable
 sudo ufw status
 ```
@@ -93,7 +93,8 @@ nano .env
 
 - `POSTGRES_PASSWORD` va `DB_PASSWORD` — 2-qadamdagi baza paroli
 - `JWT_SECRET` — 2-qadamdagi JWT kalit
-- `CORS_ORIGINS=http://VDS_IP`
+- `HTTP_PORT=8080`
+- `CORS_ORIGINS=http://VDS_IP:8080`
 - `ADMIN_USERNAME` va `ADMIN_PASSWORD` — birinchi admin
 
 Keyin stackni yig‘ib ishga tushiring:
@@ -109,13 +110,13 @@ Tekshirish:
 
 ```bash
 docker compose ps
-curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1/
+curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8080/
 docker compose exec postgres pg_isready -U pharm -d pharm
 docker compose exec redis redis-cli ping
 docker compose logs --tail=80 api
 ```
 
-Brauzerda `http://VDS_IP` ochiladi va `.env` dagi admin bilan kiriladi.
+Brauzerda `http://VDS_IP:8080` ochiladi va `.env` dagi admin bilan kiriladi.
 
 Birinchi startda bo‘sh Postgres volume yaratiladi. Jadvalar `backend/src/main/resources/db/schema.sql` dan, Xorazm va Qoraqalpog‘iston viloyat/tumanlari `backend/src/main/resources/db/locations.sql` dan yuklanadi. Bu skriptlar faqat volume bo‘sh bo‘lganda ishlaydi. Mavjud `velto_db` ishlatilmaydi.
 
@@ -155,7 +156,7 @@ docker compose down -v
 ## 6. Domen keyin
 
 1. Domen DNS yozuvini VDS IP ga yo‘naltiring.
-2. `.env` da `CORS_ORIGINS` ni yangilang, masalan: `http://VDS_IP,https://domen.uz`
+2. `.env` da `CORS_ORIGINS` ni yangilang, masalan: `http://VDS_IP:8080,https://domen.uz`
 3. `deploy/nginx.conf` dagi `server_name _;` ni domen nomiga almashtiring.
 4. `docker compose up -d`
 
@@ -171,7 +172,7 @@ TLS (HTTPS) alohida qadam: nginx oldiga sertifikat qo‘yiladi. Hozirgi stack HT
 | `redisdata` | Redis (JWT blacklist) |
 | `uploads` | Mahsulot va avatar fayllari |
 
-5432 va 6379 tashqariga ochilmaydi. Ular faqat Docker tarmog‘ida.
+Tashqariga `8080` ochiladi. 5432 va 6379 tashqariga ochilmaydi. Ular faqat Docker tarmog‘ida.
 
 ---
 
