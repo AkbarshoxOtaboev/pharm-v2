@@ -1,0 +1,10 @@
+[Unit]
+Description=Dorigoo PostgreSQL backup har 6 soatda
+
+[Timer]
+OnCalendar=*-*-* 00,06,12,18:00:00
+Persistent=true
+Timezone=Asia/Tashkent
+
+[Install]
+WantedBy=timers.target

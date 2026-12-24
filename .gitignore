@@ -20,6 +20,7 @@ Thumbs.db
 
 # Env secrets
 .env
+backup.env
 **/.env.local
 **/.env.production.local
 backend/src/main/resources/application-local.yml

@@ -1,0 +1,10 @@
+[Unit]
+Description=Dorigoo PostgreSQL backup
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/pharm-v2
+ExecStart=/opt/pharm-v2/deploy/backup-db.sh
+Nice=10

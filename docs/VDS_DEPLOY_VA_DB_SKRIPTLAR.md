@@ -187,7 +187,79 @@ Tashqariga `8080` ochiladi. 5432 va 6379 tashqariga ochilmaydi. Ular faqat Docke
 
 ---
 
-## 8. Qo‘lda baza skriptlari
+## 8. Backup
+
+Qo‘lda faqat bazadan backup:
+
+```bash
+cd /opt/pharm-v2
+mkdir -p ~/backups
+STAMP=$(TZ=Asia/Tashkent date +%d%m%Y%H%M)
+FILE="dorigoo${STAMP}.backup"
+docker compose exec -T postgres pg_dump -U dorigoo -d dorigoo_db -Fc > ~/backups/"$FILE"
+ls -lh ~/backups/"$FILE"
+```
+
+O‘z kompyuteringizga olish, yangi terminalda:
+
+```bash
+mkdir -p ~/Downloads/dorigoo-backups
+scp root@VDS_IP:~/backups/dorigoo231220262229.backup ~/Downloads/dorigoo-backups/
+```
+
+Avtomatik backup faqat bazadan olinadi va Telegramga yuboriladi. Skript: `deploy/backup-db.sh`. Token `backup.env` da saqlanadi, gitga kirmaydi.
+
+Chat id olish:
+
+1. Telegramda `@BotFather` ga `/newbot` yuboring va tokenni oling.
+2. Yangi botni oching va unga istalgan xabar yozing. Bot sizga birinchi bo‘lib yoza olmaydi.
+3. VDS da tokenni yozing va chat id ni oling:
+
+```bash
+cd /opt/pharm-v2
+cp deploy/backup.env.example backup.env
+nano backup.env
+chmod +x deploy/backup-db.sh
+./deploy/backup-db.sh chat-id
+```
+
+`chat-id` chiqargan `TELEGRAM_CHAT_ID=...` qiymatini `backup.env` ga yozing. Tokenni ham shu faylga yozing.
+
+Bir marta sinab ko‘ring:
+
+```bash
+./deploy/backup-db.sh
+ls -lh /root/backups
+```
+
+Timer har 6 soatda ishlaydi: 00:00, 06:00, 12:00, 18:00 Asia/Tashkent.
+
+```bash
+cp /opt/pharm-v2/deploy/dorigoo-backup.service /etc/systemd/system/
+cp /opt/pharm-v2/deploy/dorigoo-backup.timer /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now dorigoo-backup.timer
+systemctl list-timers dorigoo-backup.timer
+```
+
+Boshqa interval kerak bo‘lsa, `/etc/systemd/system/dorigoo-backup.timer` ichidagi `OnCalendar` ni o‘zgartiring, keyin:
+
+```bash
+systemctl daemon-reload
+systemctl restart dorigoo-backup.timer
+```
+
+Log:
+
+```bash
+journalctl -u dorigoo-backup.service -n 50 --no-pager
+```
+
+Skript oxirgi 14 kunlik `dorigoo*.backup` fayllarni diskda saqlaydi. Telegram bot 50 MB dan katta faylni olmaydi; unda backup diskda qoladi va bot xabar yuboradi.
+
+---
+
+## 9. Qo‘lda baza skriptlari
 
 Yangi Docker bazasi uchun `schema.sql` va `locations.sql` avtomatik ishlaydi. Mavjud volume ichidagi bazani qo‘lda tekshirish:
 
