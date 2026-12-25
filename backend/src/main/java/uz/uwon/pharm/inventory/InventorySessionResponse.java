@@ -28,6 +28,8 @@ public class InventorySessionResponse {
     private int mismatchCount;
     private BigDecimal shortageQty;
     private BigDecimal surplusQty;
+    private BigDecimal shortageAmount;
+    private BigDecimal surplusAmount;
     private boolean blind;
     private List<InventoryLineResponse> lines;
 }

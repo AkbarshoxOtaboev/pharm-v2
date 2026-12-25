@@ -45,16 +45,18 @@ export function apiError(e: unknown, fallback = 'errors.generic') {
   }
   const code = err.response?.data?.error?.code
   const message = err.response?.data?.error?.message || err.message
+  const genericHttp = new Set(['bad request', 'unauthorized', 'forbidden', 'not found', 'internal server error'])
 
-  if (code && te(`errors.codes.${code}`)) return String(t(`errors.codes.${code}`))
   if (message && te(`errors.codes.${message}`)) return String(t(`errors.codes.${message}`))
   if (message && te(message)) return String(t(message))
 
   if (message) {
     const mapped = mapBackendMessage(message)
     if (mapped) return mapped
+    if (!genericHttp.has(message.trim().toLowerCase())) return message
   }
 
+  if (code && te(`errors.codes.${code}`)) return String(t(`errors.codes.${code}`))
   if (te(fallback)) return String(t(fallback))
   return message || String(t('errors.generic'))
 }

@@ -64,8 +64,7 @@ public class InventoryService {
     @Transactional(readOnly = true)
     public InventorySessionResponse get(Long id) {
         InventorySession session = requireSession(id);
-        boolean hideSystem = session.getStatus() == InventoryStatus.COUNTING;
-        return toResponse(session, true, hideSystem);
+        return toResponse(session, true, false);
     }
 
     @Transactional(readOnly = true)
@@ -124,7 +123,7 @@ public class InventoryService {
             throw new BadRequestException("Sanash uchun mahsulot topilmadi");
         }
         lineRepository.saveAll(lines);
-        return toResponse(session, true, true);
+        return toResponse(session, true, false);
     }
 
     public InventorySessionResponse saveCounts(Long sessionId, InventoryCountRequest request, boolean courierOnly) {
@@ -461,18 +460,33 @@ public class InventoryService {
         int mismatch = 0;
         BigDecimal shortage = BigDecimal.ZERO;
         BigDecimal surplus = BigDecimal.ZERO;
+        BigDecimal shortageAmount = BigDecimal.ZERO;
+        BigDecimal surplusAmount = BigDecimal.ZERO;
+        Map<Long, BigDecimal> prices = productPrices(lines);
         List<InventoryLineResponse> lineResponses = new ArrayList<>();
         for (InventoryLine line : lines) {
             if (line.getCountedQty() != null) counted++;
             BigDecimal finalQty = line.getCountedQty() == null ? null : finalQty(line);
             BigDecimal variance = finalQty == null ? null : finalQty.subtract(nz(line.getSystemQty()));
+            BigDecimal unitPrice = prices.getOrDefault(line.getProductId(), BigDecimal.ZERO);
+            BigDecimal varianceAmount = variance == null ? null : variance.multiply(unitPrice);
             boolean lineMismatch = variance != null && variance.compareTo(BigDecimal.ZERO) != 0;
             if (lineMismatch) {
                 mismatch++;
-                if (variance.compareTo(BigDecimal.ZERO) < 0) shortage = shortage.add(variance.abs());
-                else surplus = surplus.add(variance);
+                if (variance.compareTo(BigDecimal.ZERO) < 0) {
+                    shortage = shortage.add(variance.abs());
+                    shortageAmount = shortageAmount.add(varianceAmount.abs());
+                } else {
+                    surplus = surplus.add(variance);
+                    surplusAmount = surplusAmount.add(varianceAmount);
+                }
             }
             if (withLines) {
+                BigDecimal reservedQty = nz(line.getReservedQty());
+                BigDecimal systemQty = nz(line.getSystemQty());
+                BigDecimal freeQty = line.getLocation() == InventoryLocation.WAREHOUSE
+                        ? systemQty
+                        : systemQty.subtract(reservedQty);
                 lineResponses.add(InventoryLineResponse.builder()
                         .id(line.getId())
                         .location(line.getLocation())
@@ -483,10 +497,13 @@ public class InventoryService {
                         .unitType(line.getUnitType())
                         .systemQty(hideSystem ? null : line.getSystemQty())
                         .reservedQty(hideSystem ? null : line.getReservedQty())
+                        .freeQty(hideSystem ? null : freeQty)
                         .countedQty(line.getCountedQty())
                         .recountQty(hideSystem ? null : line.getRecountQty())
                         .finalQty(hideSystem ? null : finalQty)
                         .variance(hideSystem ? null : variance)
+                        .unitPrice(hideSystem ? null : unitPrice)
+                        .varianceAmount(hideSystem ? null : varianceAmount)
                         .reason(line.getReason())
                         .countedAt(line.getCountedAt())
                         .mismatch(!hideSystem && lineMismatch)
@@ -512,6 +529,8 @@ public class InventoryService {
                 .mismatchCount(hideSystem ? 0 : mismatch)
                 .shortageQty(hideSystem ? BigDecimal.ZERO : shortage)
                 .surplusQty(hideSystem ? BigDecimal.ZERO : surplus)
+                .shortageAmount(hideSystem ? BigDecimal.ZERO : shortageAmount)
+                .surplusAmount(hideSystem ? BigDecimal.ZERO : surplusAmount)
                 .blind(hideSystem)
                 .lines(withLines ? lineResponses : null)
                 .build();
@@ -538,9 +557,21 @@ public class InventoryService {
                 .mismatchCount(source.isBlind() ? 0 : (int) lines.stream().filter(InventoryLineResponse::isMismatch).count())
                 .shortageQty(source.getShortageQty())
                 .surplusQty(source.getSurplusQty())
+                .shortageAmount(source.getShortageAmount())
+                .surplusAmount(source.getSurplusAmount())
                 .blind(source.isBlind())
                 .lines(lines)
                 .build();
+    }
+
+    private Map<Long, BigDecimal> productPrices(List<InventoryLine> lines) {
+        Map<Long, BigDecimal> prices = new HashMap<>();
+        List<Long> ids = lines.stream().map(InventoryLine::getProductId).distinct().toList();
+        if (ids.isEmpty()) return prices;
+        for (Product product : productRepository.findAllById(ids)) {
+            prices.put(product.getId(), nz(product.getPrice()));
+        }
+        return prices;
     }
 
     private static BigDecimal finalQty(InventoryLine line) {

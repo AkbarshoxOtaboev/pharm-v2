@@ -19,10 +19,13 @@ public class InventoryLineResponse {
     private UnitType unitType;
     private BigDecimal systemQty;
     private BigDecimal reservedQty;
+    private BigDecimal freeQty;
     private BigDecimal countedQty;
     private BigDecimal recountQty;
     private BigDecimal finalQty;
     private BigDecimal variance;
+    private BigDecimal unitPrice;
+    private BigDecimal varianceAmount;
     private String reason;
     private LocalDateTime countedAt;
     private boolean mismatch;

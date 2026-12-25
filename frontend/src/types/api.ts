@@ -470,10 +470,13 @@ export interface InventoryLineResponse {
   unitType?: string
   systemQty?: number | null
   reservedQty?: number | null
+  freeQty?: number | null
   countedQty?: number | null
   recountQty?: number | null
   finalQty?: number | null
   variance?: number | null
+  unitPrice?: number | null
+  varianceAmount?: number | null
   reason?: string | null
   countedAt?: string | null
   mismatch?: boolean
@@ -498,6 +501,8 @@ export interface InventorySessionResponse {
   mismatchCount: number
   shortageQty?: number
   surplusQty?: number
+  shortageAmount?: number
+  surplusAmount?: number
   blind?: boolean
   lines?: InventoryLineResponse[]
 }

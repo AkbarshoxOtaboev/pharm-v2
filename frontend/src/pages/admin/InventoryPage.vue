@@ -109,7 +109,8 @@ onMounted(load)
         <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.status') }}</th>
         <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('inventory.progress') }}</th>
         <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('inventory.mismatch') }}</th>
-        <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.createdAt') }}</th>
+        <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('inventory.startedAt') }}</th>
+        <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('inventory.finishedAt') }}</th>
       </template>
       <tr
         v-for="row in items"
@@ -131,7 +132,10 @@ onMounted(load)
         <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">
           {{ row.status === 'COUNTING' ? t('common.empty') : row.mismatchCount }}
         </td>
-        <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ dateTime(row.createdAt) }}</td>
+        <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ dateTime(row.snapshotAt || row.createdAt) }}</td>
+        <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">
+          {{ row.approvedAt || row.cancelledAt ? dateTime(row.approvedAt || row.cancelledAt) : t('common.empty') }}
+        </td>
       </tr>
     </DataTable>
 

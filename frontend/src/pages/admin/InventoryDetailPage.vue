@@ -18,8 +18,8 @@ import AppSelect from '@/components/ui/AppSelect.vue'
 import DataTable from '@/components/ui/DataTable.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import StatCard from '@/components/ui/StatCard.vue'
-import type { InventorySessionResponse } from '@/types/api'
-import { apiError, dateTime, isoDate, statusTone } from '@/utils/format'
+import type { InventoryLineResponse, InventorySessionResponse } from '@/types/api'
+import { apiError, dateTime, excelDateTime, money, statusTone } from '@/utils/format'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -37,6 +37,8 @@ const id = computed(() => Number(route.params.id))
 const counting = computed(() => session.value?.status === 'COUNTING')
 const review = computed(() => session.value?.status === 'REVIEW')
 const closed = computed(() => session.value?.status === 'APPROVED' || session.value?.status === 'CANCELLED')
+const showDiff = computed(() => Boolean(session.value && session.value.status !== 'COUNTING'))
+const showCourierCols = computed(() => session.value?.scope === 'COURIER' || session.value?.scope === 'FULL')
 
 const lines = computed(() => {
   const q = search.value.trim().toLowerCase()
@@ -136,7 +138,22 @@ async function saveRecount() {
   }
 }
 
+function reasonMissing(line: InventoryLineResponse) {
+  return Boolean(review.value && varianceOf(line) && !String(drafts[line.id]?.reason ?? '').trim())
+}
+
+function missingReasonNames() {
+  return (session.value?.lines || [])
+    .filter((line) => reasonMissing(line))
+    .map((line) => line.productName || `#${line.id}`)
+}
+
 async function approve() {
+  const missing = missingReasonNames()
+  if (missing.length) {
+    error.value = t('inventory.needReason', { names: missing.join(', ') })
+    return
+  }
   if (!window.confirm(t('inventory.confirmApprove'))) return
   saving.value = true
   error.value = ''
@@ -173,6 +190,69 @@ function qty(value?: number | null) {
   return String(value)
 }
 
+function moneySom(value?: number | null) {
+  if (value == null) return t('common.empty')
+  return `${money(value)} ${t('common.currency')}`
+}
+
+function systemQtyOf(line: InventoryLineResponse) {
+  return line.systemQty
+}
+
+function freeQtyOf(line: InventoryLineResponse) {
+  if (line.freeQty != null) return line.freeQty
+  if (line.systemQty == null) return null
+  return Number(line.systemQty) - Number(line.reservedQty ?? 0)
+}
+
+function countedOf(line: InventoryLineResponse) {
+  const draft = String(drafts[line.id]?.quantity ?? '').trim()
+  if ((counting.value || review.value) && draft) {
+    const parsed = Number(draft)
+    return Number.isFinite(parsed) ? parsed : null
+  }
+  if (review.value || closed.value) return line.recountQty ?? line.countedQty ?? null
+  return line.countedQty ?? null
+}
+
+function varianceOf(line: InventoryLineResponse) {
+  const counted = countedOf(line)
+  const system = systemQtyOf(line)
+  if (counted == null || system == null) return showDiff.value ? (line.variance ?? null) : null
+  return counted - Number(system)
+}
+
+function varianceAmountOf(line: InventoryLineResponse) {
+  const variance = varianceOf(line)
+  if (variance == null || line.unitPrice == null) return line.varianceAmount ?? null
+  return variance * Number(line.unitPrice)
+}
+
+const shortageQty = computed(() =>
+  (session.value?.lines || []).reduce((sum, line) => {
+    const variance = varianceOf(line)
+    return variance != null && variance < 0 ? sum + Math.abs(variance) : sum
+  }, 0),
+)
+const surplusQty = computed(() =>
+  (session.value?.lines || []).reduce((sum, line) => {
+    const variance = varianceOf(line)
+    return variance != null && variance > 0 ? sum + variance : sum
+  }, 0),
+)
+const shortageAmount = computed(() =>
+  (session.value?.lines || []).reduce((sum, line) => {
+    const amount = varianceAmountOf(line)
+    return amount != null && amount < 0 ? sum + Math.abs(amount) : sum
+  }, 0),
+)
+const surplusAmount = computed(() =>
+  (session.value?.lines || []).reduce((sum, line) => {
+    const amount = varianceAmountOf(line)
+    return amount != null && amount > 0 ? sum + amount : sum
+  }, 0),
+)
+
 async function exportExcel() {
   if (!session.value) return
   exporting.value = true
@@ -180,7 +260,11 @@ async function exportExcel() {
   try {
     const { default: writeXlsxFile } = await import('write-excel-file/browser')
     const rows = session.value.lines || []
-    const today = isoDate(new Date())
+    const startedAt = session.value.snapshotAt || session.value.createdAt
+    const finishedAt = session.value.approvedAt || session.value.cancelledAt
+    const startedLabel = startedAt ? dateTime(startedAt) : excelDateTime(new Date())
+    const finishedLabel = finishedAt ? dateTime(finishedAt) : t('common.empty')
+    const stamp = finishedAt ? dateTime(finishedAt) : startedLabel
     const header = (value: string) => ({
       value,
       fontWeight: 'bold' as const,
@@ -197,19 +281,24 @@ async function exportExcel() {
     })
     await writeXlsxFile(
       [
-        [{ value: t('inventory.excelTitle'), fontWeight: 'bold', fontSize: 14, columnSpan: 10 }, null, null, null, null, null, null, null, null, null],
-        [{ value: `#${session.value.id} · ${today}`, columnSpan: 10 }, null, null, null, null, null, null, null, null, null],
+        [{ value: t('inventory.excelTitle'), fontWeight: 'bold', fontSize: 14, columnSpan: 13 }, null, null, null, null, null, null, null, null, null, null, null, null],
+        [{ value: `#${session.value.id}`, columnSpan: 13 }, null, null, null, null, null, null, null, null, null, null, null, null],
+        [{ value: `${t('inventory.startedAt')}: ${startedLabel}`, columnSpan: 13 }, null, null, null, null, null, null, null, null, null, null, null, null],
+        [{ value: `${t('inventory.finishedAt')}: ${finishedLabel}`, columnSpan: 13 }, null, null, null, null, null, null, null, null, null, null, null, null],
         [],
         [
           header('№'),
           header(t('inventory.location')),
           header(t('common.courier')),
           header(t('common.product')),
-          header(t('inventory.systemQty')),
+          header(t('inventory.freeQty')),
           header(t('inventory.reservedQty')),
+          header(t('inventory.systemQty')),
           header(t('inventory.countQty')),
           header(t('inventory.recountQty')),
           header(t('inventory.variance')),
+          header(t('common.price')),
+          header(t('inventory.varianceAmount')),
           header(t('inventory.reason')),
         ],
         ...rows.map((r, i) => [
@@ -217,22 +306,39 @@ async function exportExcel() {
           { ...cell, value: enumLabel('inventoryLocation', r.location) },
           { ...cell, value: r.courierName || '' },
           { ...cell, value: r.productName || '' },
-          num(session.value?.blind ? null : r.systemQty),
-          num(session.value?.blind ? null : r.reservedQty),
+          num(r.freeQty ?? r.systemQty),
+          num(r.reservedQty),
+          num(r.systemQty),
           num(r.countedQty),
-          num(session.value?.blind ? null : r.recountQty),
-          num(session.value?.blind ? null : r.variance),
+          num(r.recountQty),
+          num(showDiff.value ? r.variance : null),
+          num(r.unitPrice),
+          num(showDiff.value ? r.varianceAmount : null),
           { ...cell, value: r.reason || '' },
         ]),
+        [],
+        [
+          { ...cell, value: t('inventory.shortage'), fontWeight: 'bold' as const },
+          num(showDiff.value ? shortageQty.value : null),
+          { ...cell, value: t('inventory.shortageAmount'), fontWeight: 'bold' as const },
+          num(showDiff.value ? shortageAmount.value : null),
+        ],
+        [
+          { ...cell, value: t('inventory.surplus'), fontWeight: 'bold' as const },
+          num(showDiff.value ? surplusQty.value : null),
+          { ...cell, value: t('inventory.surplusAmount'), fontWeight: 'bold' as const },
+          num(showDiff.value ? surplusAmount.value : null),
+        ],
       ],
       {
         sheet: t('inventory.title'),
         columns: [
           { width: 6 }, { width: 12 }, { width: 20 }, { width: 32 }, { width: 12 },
-          { width: 12 }, { width: 12 }, { width: 12 }, { width: 12 }, { width: 24 },
+          { width: 12 }, { width: 12 }, { width: 12 }, { width: 12 }, { width: 12 },
+          { width: 14 }, { width: 16 }, { width: 24 },
         ],
       },
-    ).toFile(`inventarizatsiya_${session.value.id}_${today}.xlsx`)
+    ).toFile(`inventarizatsiya_${session.value.id}_${stamp.replace(/[.: ]/g, '-')}.xlsx`)
   } catch (e) {
     error.value = apiError(e, 'errors.exportFailed')
   } finally {
@@ -268,18 +374,29 @@ onMounted(load)
     <div v-if="session" class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <StatCard :label="t('common.status')" :value="enumLabel('inventoryStatus', session.status)" />
       <StatCard :label="t('inventory.progress')" :value="`${session.countedCount}/${session.lineCount}`" />
-      <StatCard :label="t('inventory.shortage')" :value="session.blind ? '—' : String(session.shortageQty ?? 0)" />
-      <StatCard :label="t('inventory.surplus')" :value="session.blind ? '—' : String(session.surplusQty ?? 0)" />
+      <StatCard
+        :label="t('inventory.shortage')"
+        :value="showDiff ? String(shortageQty) : '—'"
+        :hint="showDiff ? t('inventory.amountHint', { sum: money(shortageAmount) }) : undefined"
+        tone="error"
+      />
+      <StatCard
+        :label="t('inventory.surplus')"
+        :value="showDiff ? String(surplusQty) : '—'"
+        :hint="showDiff ? t('inventory.amountHint', { sum: money(surplusAmount) }) : undefined"
+        tone="warning"
+      />
     </div>
 
     <div v-if="session" class="mb-4 flex flex-wrap items-center gap-3 text-theme-sm text-gray-500 dark:text-gray-400">
       <AppBadge :tone="statusTone(session.status)">{{ enumLabel('inventoryStatus', session.status) }}</AppBadge>
       <span v-if="session.courierName">{{ session.courierName }}</span>
-      <span>{{ t('inventory.snapshotAt') }}: {{ dateTime(session.snapshotAt) }}</span>
+      <span>{{ t('inventory.startedAt') }}: {{ dateTime(session.snapshotAt || session.createdAt) }}</span>
+      <span>{{ t('inventory.finishedAt') }}: {{ session.approvedAt || session.cancelledAt ? dateTime(session.approvedAt || session.cancelledAt) : t('common.empty') }}</span>
       <span v-if="session.createdByName">{{ t('inventory.createdBy') }}: {{ session.createdByName }}</span>
     </div>
 
-    <p v-if="counting" class="mb-4 text-theme-sm text-gray-500 dark:text-gray-400">{{ t('inventory.blindHint') }}</p>
+    <p v-if="counting" class="mb-4 text-theme-sm text-gray-500 dark:text-gray-400">{{ t('inventory.countHint') }} {{ t('inventory.blindHint') }}</p>
     <p v-else-if="review" class="mb-4 text-theme-sm text-gray-500 dark:text-gray-400">{{ t('inventory.reviewHint') }}</p>
 
     <div class="mb-4 grid grid-cols-1 gap-3 md:grid-cols-3">
@@ -294,21 +411,35 @@ onMounted(load)
     <DataTable :loading="loading" :empty="!loading && !lines.length ? t('common.empty') : undefined">
       <template #head>
         <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('inventory.location') }}</th>
-        <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.courier') }}</th>
+        <th v-if="showCourierCols" class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.courier') }}</th>
         <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.product') }}</th>
-        <th v-if="!counting" class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('inventory.systemQty') }}</th>
-        <th v-if="!counting" class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('inventory.reservedQty') }}</th>
+        <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">
+          {{ showCourierCols ? t('inventory.freeQty') : t('inventory.warehouseQty') }}
+        </th>
+        <th v-if="showCourierCols" class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('inventory.reservedQty') }}</th>
+        <th v-if="showCourierCols" class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.total') }}</th>
         <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('inventory.countQty') }}</th>
-        <th v-if="!counting" class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('inventory.recountQty') }}</th>
-        <th v-if="!counting" class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('inventory.variance') }}</th>
+        <th v-if="showDiff" class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('inventory.recountQty') }}</th>
+        <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('inventory.variance') }}</th>
+        <th v-if="showDiff" class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.price') }}</th>
+        <th v-if="showDiff" class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('inventory.varianceAmount') }}</th>
         <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('inventory.reason') }}</th>
       </template>
-      <tr v-for="line in lines" :key="line.id" :class="line.mismatch ? 'bg-warning-50/60 dark:bg-warning-500/10' : ''">
+      <tr
+        v-for="line in lines"
+        :key="line.id"
+        :class="varianceOf(line) ? 'bg-warning-50/60 dark:bg-warning-500/10' : ''"
+      >
         <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ enumLabel('inventoryLocation', line.location) }}</td>
-        <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ line.courierName || t('common.empty') }}</td>
+        <td v-if="showCourierCols" class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ line.courierName || t('common.empty') }}</td>
         <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ line.productName }}</td>
-        <td v-if="!counting" class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ qty(line.systemQty) }}</td>
-        <td v-if="!counting" class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ qty(line.reservedQty) }}</td>
+        <td class="px-5 py-3 text-theme-sm font-medium text-gray-800 dark:text-white/90">
+          {{ qty(line.location === 'COURIER' ? freeQtyOf(line) : line.systemQty) }}
+        </td>
+        <td v-if="showCourierCols" class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">
+          {{ line.location === 'COURIER' ? qty(line.reservedQty) : t('common.empty') }}
+        </td>
+        <td v-if="showCourierCols" class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ qty(line.systemQty) }}</td>
         <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">
           <input
             v-if="counting && drafts[line.id]"
@@ -320,7 +451,7 @@ onMounted(load)
           />
           <span v-else>{{ qty(line.countedQty) }}</span>
         </td>
-        <td v-if="!counting" class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">
+        <td v-if="showDiff" class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">
           <input
             v-if="review && drafts[line.id]"
             v-model="drafts[line.id].quantity"
@@ -331,15 +462,28 @@ onMounted(load)
           />
           <span v-else>{{ qty(line.recountQty) }}</span>
         </td>
-        <td v-if="!counting" class="px-5 py-3 text-theme-sm" :class="line.mismatch ? 'text-warning-600' : 'text-gray-700 dark:text-gray-300'">
-          {{ qty(line.variance) }}
+        <td
+          class="px-5 py-3 text-theme-sm"
+          :class="varianceOf(line) ? 'text-warning-600' : 'text-gray-700 dark:text-gray-300'"
+        >
+          {{ qty(varianceOf(line)) }}
+        </td>
+        <td v-if="showDiff" class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ moneySom(line.unitPrice) }}</td>
+        <td
+          v-if="showDiff"
+          class="px-5 py-3 text-theme-sm"
+          :class="varianceAmountOf(line) ? 'text-warning-600' : 'text-gray-700 dark:text-gray-300'"
+        >
+          {{ moneySom(varianceAmountOf(line)) }}
         </td>
         <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">
           <input
             v-if="!closed && drafts[line.id]"
             v-model="drafts[line.id].reason"
             type="text"
-            class="h-10 w-40 rounded-lg border border-gray-300 bg-transparent px-3 text-theme-sm dark:border-gray-700"
+            :placeholder="reasonMissing(line) ? t('inventory.reasonRequired') : ''"
+            class="h-10 w-40 rounded-lg border bg-transparent px-3 text-theme-sm"
+            :class="reasonMissing(line) ? 'border-error-400 dark:border-error-500' : 'border-gray-300 dark:border-gray-700'"
           />
           <span v-else>{{ line.reason || t('common.empty') }}</span>
         </td>
