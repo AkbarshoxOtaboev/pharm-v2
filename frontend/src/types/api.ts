@@ -519,3 +519,27 @@ export interface SaleLogResponse {
   updatedAt?: string
   [key: string]: unknown
 }
+
+export interface AuditLogResponse {
+  id: number
+  userId?: number
+  username?: string
+  fullName?: string
+  role?: string
+  httpMethod?: string
+  endpoint?: string
+  queryString?: string
+  ipAddress?: string
+  userAgent?: string
+  statusCode?: number
+  durationMs?: number
+  success?: boolean
+  action?: string
+  requestBody?: string
+  errorMessage?: string
+  sessionId?: string
+  deviceId?: string
+  oldValue?: string
+  newValue?: string
+  createdAt?: string
+}

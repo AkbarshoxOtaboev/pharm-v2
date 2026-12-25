@@ -50,6 +50,7 @@ export interface OrderListParams {
   id?: number
   phone?: string
   status?: OrderStatus
+  statuses?: OrderStatus[]
   userId?: number
   userIds?: number[]
   regionId?: number
@@ -83,6 +84,7 @@ export interface OrderExcelParams {
   districtIds?: number[]
   categoryIds?: number[]
   status?: OrderStatus
+  statuses?: OrderStatus[]
   fromDate: string
   toDate: string
 }
@@ -143,7 +145,11 @@ export async function updateOrder(id: number, dto: OrderDTO) {
   return data
 }
 
-export async function updateOrderStatus(id: number, status: string) {
-  const { data } = await api.patch<ApiResponse<null>>(`/orders/${id}/status`, { status })
+export async function updateOrderStatus(id: number, status: string, comment?: string) {
+  const trimmed = comment?.trim()
+  const { data } = await api.patch<ApiResponse<null>>(`/orders/${id}/status`, {
+    status,
+    ...(trimmed ? { comment: trimmed } : {}),
+  })
   return data
 }

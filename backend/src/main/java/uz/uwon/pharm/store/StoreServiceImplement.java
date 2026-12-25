@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uz.uwon.pharm.courierStock.CourierStockRepository;
+import uz.uwon.pharm.exceptions.BadRequestException;
 import uz.uwon.pharm.exceptions.NotFoundException;
 import uz.uwon.pharm.order.OrderStatus;
 import uz.uwon.pharm.orderitem.OrderItemRepository;
@@ -17,6 +18,7 @@ import uz.uwon.pharm.storeHistory.StoreHistoryRepository;
 import uz.uwon.pharm.utils.Status;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -39,8 +41,9 @@ public class StoreServiceImplement implements StoreService {
         inventoryLockService.assertWarehouseOpen();
         log.info("Finding store by id {}", storeId);
         Store store = repository.findByIdAndStatus(storeId, Status.ACTIVE).orElseThrow(()->new NotFoundException("Store not found with id " + storeId));
-        BigDecimal quantity = store.getQuantity().add(dto.getQuantity());
-        BigDecimal totalAmount = store.getTotalAmount().add(dto.getQuantity().multiply(store.getProduct().getPrice()));
+        BigDecimal incoming = requirePositive(dto.getQuantity(), "Kirim miqdori 0 dan katta bo‘lishi kerak");
+        BigDecimal quantity = nz(store.getQuantity()).add(incoming);
+        BigDecimal totalAmount = nz(store.getTotalAmount()).add(incoming.multiply(store.getProduct().getPrice()));
         store.setQuantity(quantity);
         store.setTotalAmount(totalAmount);
         store.setDateOfArrival(dto.getDateOfArrival());
@@ -48,12 +51,13 @@ public class StoreServiceImplement implements StoreService {
 
         StoreHistory history = StoreHistory.builder()
                 .productName(store.getProduct().getName())
-                .quantity(dto.getQuantity())
+                .quantity(incoming)
                 .priceCost(store.getProduct().getPrice())
-                .totalAmount(dto.getQuantity().multiply(store.getProduct().getPrice()))
+                .totalAmount(incoming.multiply(store.getProduct().getPrice()))
                 .dateOfArrival(dto.getDateOfArrival())
                 .comment(dto.getComment())
                 .status(Status.ACTIVE)
+                .storeId(store.getId())
                 .build();
         historyRepository.save(history);
     }
@@ -75,7 +79,48 @@ public class StoreServiceImplement implements StoreService {
 
     @Override
     public void updateArrivalProduct(Long id, StoreDTO dto) {
+        inventoryLockService.assertWarehouseOpen();
+        Store store = repository.findByIdAndStatus(id, Status.ACTIVE)
+                .orElseThrow(() -> new NotFoundException("Store not found with id " + id));
+        if (dto.getQuantity() == null || dto.getQuantity().compareTo(BigDecimal.ZERO) < 0) {
+            throw new BadRequestException("To‘g‘ri qoldiq 0 yoki undan katta bo‘lishi kerak");
+        }
+        String comment = dto.getComment() == null ? "" : dto.getComment().trim();
+        if (comment.isEmpty()) {
+            throw new BadRequestException("Tuzatish uchun izoh majburiy");
+        }
+        BigDecimal current = nz(store.getQuantity());
+        BigDecimal corrected = dto.getQuantity();
+        BigDecimal delta = corrected.subtract(current);
+        if (delta.compareTo(BigDecimal.ZERO) == 0) {
+            throw new BadRequestException("Qoldiq o‘zgarmadi");
+        }
+        BigDecimal price = nz(store.getProduct().getPrice());
+        store.setQuantity(corrected);
+        store.setTotalAmount(nz(store.getTotalAmount()).add(delta.multiply(price)));
+        if (dto.getDateOfArrival() != null) {
+            store.setDateOfArrival(dto.getDateOfArrival());
+        }
+        repository.save(store);
 
+        StoreHistory history = StoreHistory.builder()
+                .productName(store.getProduct().getName())
+                .quantity(delta)
+                .priceCost(price)
+                .totalAmount(delta.multiply(price))
+                .dateOfArrival(dto.getDateOfArrival() != null ? dto.getDateOfArrival() : LocalDate.now())
+                .comment("Tuzatish: " + comment)
+                .status(Status.ACTIVE)
+                .storeId(store.getId())
+                .build();
+        historyRepository.save(history);
+    }
+
+    private static BigDecimal requirePositive(BigDecimal quantity, String message) {
+        if (quantity == null || quantity.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new BadRequestException(message);
+        }
+        return quantity;
     }
 
     @Override

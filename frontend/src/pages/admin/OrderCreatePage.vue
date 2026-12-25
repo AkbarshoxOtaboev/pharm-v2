@@ -110,10 +110,35 @@ function unitLabel(productId: number) {
 }
 
 const draftProductId = computed(() => Number(draft.value.productId) || 0)
+const draftMaxQty = computed(() => (draftProductId.value ? Math.max(0, availableFor(draftProductId.value)) : 0))
 const draftQty = computed(() => Number(draft.value.quantity) || 0)
 const draftRemaining = computed(() => availableFor(draftProductId.value) - draftQty.value)
 const draftSum = computed(() => (draft.value.isBonus ? 0 : priceOf(draftProductId.value) * draftQty.value))
 const canAdd = computed(() => draftProductId.value > 0 && draftQty.value > 0 && draftRemaining.value >= 0)
+
+function clampDraftQty(raw: string | number, el?: HTMLInputElement) {
+  const max = draftMaxQty.value
+  let n = Math.floor(Number(raw))
+  if (!Number.isFinite(n) || n < 0) n = 0
+  if (draftProductId.value && n > max) n = max
+  const next = String(n)
+  draft.value.quantity = next
+  if (el && el.value !== next) el.value = next
+}
+
+function bumpDraftQty(delta: number) {
+  clampDraftQty(draftQty.value + delta)
+}
+
+watch(draftProductId, () => {
+  if (!draftProductId.value) {
+    draft.value.quantity = '1'
+    return
+  }
+  const current = Number(draft.value.quantity) || 0
+  if (current <= 0) clampDraftQty(Math.min(1, draftMaxQty.value))
+  else clampDraftQty(current)
+})
 
 const total = computed(() => items.value.reduce((sum, i) => sum + lineSum(i), 0))
 const paidCount = computed(() => items.value.filter((i) => !i.isBonus).length)
@@ -401,7 +426,7 @@ onMounted(loadLookups)
               @keydown.enter.prevent="addItem"
             >
               <div class="grid grid-cols-2 items-end gap-3 md:grid-cols-12">
-                <AppSelect v-model="draft.productId" :label="t('common.product')" class="col-span-2 md:col-span-5">
+                <AppSelect v-model="draft.productId" :label="t('common.product')" class="col-span-2 md:col-span-4">
                   <option value="">{{ t('common.select') }}</option>
                   <option
                     v-for="s in availableStock"
@@ -412,12 +437,39 @@ onMounted(loadLookups)
                     {{ s.productName }} — {{ money(availableFor(s.productId)) }}
                   </option>
                 </AppSelect>
-                <AppInput
-                  v-model="draft.quantity"
-                  :label="t('common.quantity')"
-                  type="number"
-                  class="md:col-span-2"
-                />
+                <div class="col-span-2 space-y-1.5 md:col-span-3">
+                  <span class="text-theme-sm font-medium text-gray-700 dark:text-gray-300">{{ t('common.quantity') }}</span>
+                  <div class="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      class="inline-flex size-11 shrink-0 items-center justify-center rounded-lg border border-gray-300 text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5"
+                      :disabled="!draftProductId || draftQty <= 0"
+                      :title="t('common.decrease')"
+                      @click="bumpDraftQty(-1)"
+                    >
+                      <AppIcon name="minus" class="size-4.5" />
+                    </button>
+                    <input
+                      :value="draft.quantity"
+                      type="number"
+                      min="0"
+                      :max="draftMaxQty"
+                      class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-center text-theme-sm text-gray-800 shadow-theme-xs focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:text-white/90"
+                      @input="clampDraftQty(($event.target as HTMLInputElement).value, $event.target as HTMLInputElement)"
+                      @change="clampDraftQty(($event.target as HTMLInputElement).value, $event.target as HTMLInputElement)"
+                      @blur="clampDraftQty(($event.target as HTMLInputElement).value, $event.target as HTMLInputElement)"
+                    />
+                    <button
+                      type="button"
+                      class="inline-flex size-11 shrink-0 items-center justify-center rounded-lg border border-gray-300 text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5"
+                      :disabled="!draftProductId || draftQty >= draftMaxQty"
+                      :title="t('common.increase')"
+                      @click="bumpDraftQty(1)"
+                    >
+                      <AppIcon name="plus" class="size-4.5" />
+                    </button>
+                  </div>
+                </div>
                 <label
                   class="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border text-theme-sm font-medium transition md:col-span-2"
                   :class="draft.isBonus

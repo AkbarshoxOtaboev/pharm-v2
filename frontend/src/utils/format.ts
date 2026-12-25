@@ -25,6 +25,12 @@ export function isoDate(d: Date) {
   return `${d.getFullYear()}-${month}-${day}`
 }
 
+/** Excel sarlavhasi uchun: 24.12.2026 13:32 */
+export function excelDateTime(d: Date = new Date()) {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
 export function fileUrl(name?: string | null) {
   if (!name || name === 'no_image.png') return ''
   if (name.startsWith('http') || name.startsWith('/')) return name

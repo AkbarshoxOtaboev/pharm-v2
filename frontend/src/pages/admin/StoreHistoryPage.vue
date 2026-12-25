@@ -149,8 +149,12 @@ onMounted(load)
         </td>
         <td class="px-5 py-3 text-theme-sm font-medium text-gray-800 dark:text-white/90">{{ h.productName || t('common.empty') }}</td>
         <td class="px-5 py-3 text-right text-theme-sm">
-          <span class="inline-flex items-center gap-1 font-medium text-success-600">
-            <AppIcon name="plus" class="size-3.5" />{{ money(h.quantity) }}
+          <span
+            class="inline-flex items-center gap-1 font-medium"
+            :class="Number(h.quantity ?? 0) < 0 ? 'text-error-600' : 'text-success-600'"
+          >
+            <AppIcon :name="Number(h.quantity ?? 0) < 0 ? 'minus' : 'plus'" class="size-3.5" />
+            {{ money(Math.abs(Number(h.quantity ?? 0))) }}
           </span>
         </td>
         <td class="whitespace-nowrap px-5 py-3 text-right text-theme-sm text-gray-700 dark:text-gray-300">{{ money(h.priceCost) }}</td>

@@ -74,10 +74,12 @@ function placeMenu() {
   const maxHeight = 240
   const spaceBelow = window.innerHeight - rect.bottom
   const openUp = spaceBelow < maxHeight + 12 && rect.top > spaceBelow
+  const width = Math.max(rect.width, 220)
+  const left = Math.min(Math.max(8, rect.left), window.innerWidth - width - 8)
   menuStyle.value = {
     top: openUp ? `${Math.max(8, rect.top - maxHeight - 6)}px` : `${rect.bottom + 6}px`,
-    left: `${rect.left}px`,
-    width: `${rect.width}px`,
+    left: `${left}px`,
+    width: `${width}px`,
   }
 }
 

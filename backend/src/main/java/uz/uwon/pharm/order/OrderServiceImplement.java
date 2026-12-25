@@ -204,7 +204,7 @@ public class OrderServiceImplement implements OrderService {
     public OrderPageResponse<OrderResponse> getOrders(
             Long id,
             String phone,
-            OrderStatus status,
+            List<OrderStatus> statuses,
             LocalDate from,
             LocalDate to,
             int page,
@@ -215,7 +215,7 @@ public class OrderServiceImplement implements OrderService {
             List<Long> categoryIds
     ) {
 
-        Specification<Order> spec = OrderSpecification.filter(id, phone, status, from, to, userIds, regionIds, districtIds, categoryIds);
+        Specification<Order> spec = OrderSpecification.filter(id, phone, statuses, from, to, userIds, regionIds, districtIds, categoryIds);
 
         // 🔒 exclude DELETED for VIEWER
         if (userService.getCurrentUser().getRole().equals(Role.VIEWER)) {
@@ -252,6 +252,11 @@ public class OrderServiceImplement implements OrderService {
     }
     @Override
     public void updateStatus(Long id, String status) {
+        updateStatus(id, status, null);
+    }
+
+    @Override
+    public void updateStatus(Long id, String status, String comment) {
 
         Order order = orderRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Order not found"));
@@ -269,6 +274,10 @@ public class OrderServiceImplement implements OrderService {
         ).contains(currentStatus)) {
 
             log.error("Order already finished");
+            return;
+        }
+
+        if (currentStatus == newStatus) {
             return;
         }
 
@@ -335,6 +344,31 @@ public class OrderServiceImplement implements OrderService {
         else {
             order.setOrderStatus(newStatus);
         }
+
+        saveStaffStatusComment(order, comment);
+    }
+
+    private void saveStaffStatusComment(Order order, String comment) {
+        if (comment == null || comment.isBlank()) {
+            return;
+        }
+        UserResponse currentUser = userService.getCurrentUser();
+        if (currentUser == null || (currentUser.getRole() != Role.ADMIN && currentUser.getRole() != Role.OPERATOR)) {
+            return;
+        }
+        String author = currentUser.getFullName() != null && !currentUser.getFullName().isBlank()
+                ? currentUser.getFullName()
+                : currentUser.getUsername();
+        String stored = author + ": " + comment.trim();
+        if (stored.length() > 255) {
+            stored = stored.substring(0, 255);
+        }
+        OrderDeliveredInfo info = OrderDeliveredInfo.builder()
+                .order(order)
+                .comment(stored)
+                .image("no_image.png")
+                .build();
+        orderDeliveredInfoRepository.save(info);
     }
 
     @Override

@@ -1,4 +1,5 @@
 import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios'
+import { auditHeaders } from '@/utils/auditSession'
 import { isSessionIdle, touchActivity } from '@/utils/sessionIdle'
 
 const baseURL = import.meta.env.VITE_API_BASE_URL || '/api/v1'
@@ -24,6 +25,17 @@ async function tryRefreshTokens(): Promise<boolean> {
   return auth.refreshTokens()
 }
 
+function attachAuditHeaders(config: InternalAxiosRequestConfig) {
+  const headers = auditHeaders()
+  config.headers['X-Device-Id'] = headers['X-Device-Id']
+  if (headers['X-Session-Id']) {
+    config.headers['X-Session-Id'] = headers['X-Session-Id']
+  }
+  return config
+}
+
+plainApi.interceptors.request.use(attachAuditHeaders)
+
 function redirectToLogin() {
   void import('@/stores/auth.store').then(({ useAuthStore }) => {
     const auth = useAuthStore()
@@ -36,6 +48,7 @@ function redirectToLogin() {
 }
 
 api.interceptors.request.use((config) => {
+  attachAuditHeaders(config)
   const token = localStorage.getItem('accessToken')
   if (token) {
     config.headers.Authorization = `Bearer ${token}`

@@ -147,7 +147,7 @@ async function savePassword() {
     <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
       <h1 class="text-2xl font-semibold text-gray-800 dark:text-white/90">{{ t('profile.title') }}</h1>
       <nav class="text-theme-sm text-gray-500 dark:text-gray-400">
-        <RouterLink to="/admin/dashboard" class="hover:text-brand-500">{{ t('common.home') }}</RouterLink>
+        <RouterLink :to="auth.homePath" class="hover:text-brand-500">{{ t('common.home') }}</RouterLink>
         <span class="mx-1.5">›</span>
         <span class="text-gray-700 dark:text-gray-300">{{ t('nav.profile') }}</span>
       </nav>

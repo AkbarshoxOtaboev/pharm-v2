@@ -31,6 +31,10 @@ spring:
 server:
   port: 8080
 
+app:
+  audit:
+    retention-days: 90
+
 logging:
   level:
     uz.uwon.pharm: DEBUG

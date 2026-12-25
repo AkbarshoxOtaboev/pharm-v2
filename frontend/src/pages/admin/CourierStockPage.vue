@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useAuthStore } from '@/stores/auth.store'
 import { enumLabel } from '@/i18n'
 import { fetchCourierStock, returnStock, transferStock } from '@/api/courierStock.api'
 import { fetchProductsInStock } from '@/api/products.api'
@@ -17,6 +18,8 @@ import type { CourierStockResponse, ProductResponse, UserResponse } from '@/type
 import { apiError, isoDate, money } from '@/utils/format'
 
 const { t } = useI18n()
+const auth = useAuthStore()
+const readOnly = computed(() => auth.role === 'VIEWER')
 const couriers = ref<UserResponse[]>([])
 const products = ref<ProductResponse[]>([])
 const courierId = ref('')
@@ -29,7 +32,9 @@ const message = ref('')
 const transferOpen = ref(false)
 const transferError = ref('')
 const transferSaving = ref(false)
-const transferForm = reactive({ productId: '', quantity: '' })
+const transferCourierId = ref('')
+const transferQty = reactive<Record<string, string>>({})
+const transferSearch = ref('')
 
 const returnOpen = ref(false)
 const returnError = ref('')
@@ -62,17 +67,46 @@ const totals = computed(() => {
   return { types, free, inOrders, qty: free + inOrders, sum, freeSum, inOrdersSum: sum - freeSum }
 })
 
-const transferProduct = computed(() =>
-  products.value.find((p) => String(p.id) === transferForm.productId),
+const transferCourierName = computed(
+  () => couriers.value.find((c) => String(c.id) === transferCourierId.value)?.fullName || '',
 )
-const transferOnCourier = computed(() =>
-  Number(stock.value.find((s) => String(s.productId) === transferForm.productId)?.quantity ?? 0),
+const transferProducts = computed(() => {
+  const q = transferSearch.value.trim().toLowerCase()
+  return products.value.filter((p) => {
+    if (Number(p.storeQuantity ?? 0) <= 0) return false
+    if (!q) return true
+    return (p.name || '').toLowerCase().includes(q)
+  })
+})
+const transferItems = computed(() =>
+  products.value
+    .map((p) => ({
+      productId: p.id,
+      quantity: Number(transferQty[String(p.id)] || 0),
+      storeQuantity: Number(p.storeQuantity ?? 0),
+    }))
+    .filter((item) => item.quantity > 0),
 )
-const transferExceeds = computed(
-  () =>
-    !!transferProduct.value &&
-    Number(transferForm.quantity) > Number(transferProduct.value.storeQuantity ?? 0),
+const transferExceeds = computed(() =>
+  transferItems.value.some((item) => item.quantity > item.storeQuantity),
 )
+
+function onCourierQty(productId: number) {
+  return Number(stock.value.find((s) => s.productId === productId)?.quantity ?? 0)
+}
+
+function setTransferQty(productId: number, raw: string, max: number) {
+  const n = Number(raw)
+  if (!raw.trim()) {
+    transferQty[String(productId)] = ''
+    return
+  }
+  if (!Number.isFinite(n) || n < 0) {
+    transferQty[String(productId)] = '0'
+    return
+  }
+  transferQty[String(productId)] = String(Math.min(n, max))
+}
 
 const returnItem = computed(() =>
   returnableStock.value.find((s) => String(s.productId) === returnForm.productId),
@@ -125,12 +159,29 @@ watch(courierId, () => {
   void loadStock()
 })
 
+function resetTransferQty() {
+  for (const key of Object.keys(transferQty)) delete transferQty[key]
+}
+
 function openTransfer() {
-  transferForm.productId = ''
-  transferForm.quantity = ''
+  transferCourierId.value = courierId.value
+  transferSearch.value = ''
+  resetTransferQty()
   transferError.value = ''
   transferOpen.value = true
 }
+
+watch(transferCourierId, async (id) => {
+  if (!transferOpen.value) return
+  resetTransferQty()
+  transferError.value = ''
+  if (!id) {
+    stock.value = []
+    return
+  }
+  if (id !== courierId.value) courierId.value = id
+  else await loadStock()
+})
 
 function openReturn() {
   returnForm.productId = ''
@@ -141,8 +192,12 @@ function openReturn() {
 
 async function doTransfer() {
   transferError.value = ''
-  if (!courierId.value || !transferForm.productId || !transferForm.quantity || Number(transferForm.quantity) <= 0) {
-    transferError.value = t('errors.courierProductQtyRequired')
+  if (!transferCourierId.value) {
+    transferError.value = t('courierStock.needCourier')
+    return
+  }
+  if (!transferItems.value.length) {
+    transferError.value = t('courierStock.needItems')
     return
   }
   if (transferExceeds.value) {
@@ -152,8 +207,11 @@ async function doTransfer() {
   transferSaving.value = true
   try {
     await transferStock({
-      courierId: Number(courierId.value),
-      items: [{ productId: Number(transferForm.productId), quantity: Number(transferForm.quantity) }],
+      courierId: Number(transferCourierId.value),
+      items: transferItems.value.map((item) => ({
+        productId: item.productId,
+        quantity: item.quantity,
+      })),
     })
     transferOpen.value = false
     message.value = t('courierStock.transferOk')
@@ -304,11 +362,12 @@ onMounted(async () => {
           <AppIcon v-if="!exporting" name="download" class="size-4.5" />
           {{ t('courierStock.exportExcel') }}
         </AppButton>
-        <AppButton :disabled="!courierId" @click="openTransfer">
+        <AppButton v-if="!readOnly" @click="openTransfer">
           <AppIcon name="send" class="size-4.5" />
           {{ t('courierStock.giveToCourier') }}
         </AppButton>
         <button
+          v-if="!readOnly"
           type="button"
           class="inline-flex items-center justify-center gap-2 rounded-lg border border-warning-500 px-4 py-2.5 text-theme-sm font-medium text-warning-500 transition hover:bg-warning-500 hover:text-white disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent disabled:hover:text-warning-500"
           :disabled="!courierId || !returnableStock.length"
@@ -327,6 +386,7 @@ onMounted(async () => {
           <option v-for="c in couriers" :key="c.id" :value="String(c.id)">{{ c.fullName }}</option>
         </AppSelect>
         <RouterLink
+          v-if="!readOnly"
           to="/admin/courier-transfers"
           class="ml-auto inline-flex items-center gap-2 rounded-lg px-3 py-2.5 text-theme-sm font-medium text-brand-500 hover:bg-brand-50 dark:hover:bg-brand-500/10"
         >
@@ -419,15 +479,15 @@ onMounted(async () => {
       </tr>
     </DataTable>
 
-    <AppModal :open="transferOpen" @close="transferOpen = false">
+    <AppModal :open="transferOpen" size="lg" @close="transferOpen = false">
       <template #title>
         <span class="flex size-10 items-center justify-center rounded-xl bg-brand-50 text-brand-500 dark:bg-brand-500/15 dark:text-brand-400">
           <AppIcon name="send" />
         </span>
         <span>
           {{ t('courierStock.giveToCourier') }}
-          <span class="flex items-center gap-1 text-theme-xs font-normal text-gray-500 dark:text-gray-400">
-            <AppIcon name="user" class="size-3.5" />{{ courierName }}
+          <span v-if="transferCourierName" class="flex items-center gap-1 text-theme-xs font-normal text-gray-500 dark:text-gray-400">
+            <AppIcon name="user" class="size-3.5" />{{ transferCourierName }}
           </span>
         </span>
       </template>
@@ -441,56 +501,69 @@ onMounted(async () => {
       </div>
 
       <form class="space-y-4" @submit.prevent="doTransfer">
-        <AppSelect v-model="transferForm.productId" icon="box" :label="t('common.product')">
-          <option value="">{{ t('common.select') }}</option>
-          <option v-for="p in products" :key="p.id" :value="String(p.id)">
-            {{ p.name }} ({{ t('courierStock.storeQty', { qty: p.storeQuantity ?? t('common.empty') }) }})
-          </option>
-        </AppSelect>
-
-        <div v-if="transferProduct" class="grid grid-cols-2 gap-2">
-          <div class="flex items-center gap-2.5 rounded-xl border border-gray-200 px-3 py-2.5 dark:border-gray-800">
-            <AppIcon name="warehouse" class="text-gray-400" />
-            <div>
-              <p class="text-theme-xs text-gray-500 dark:text-gray-400">{{ t('courierStock.inStore') }}</p>
-              <p class="text-theme-sm font-semibold text-gray-800 dark:text-white/90">{{ money(transferProduct.storeQuantity) }}</p>
-            </div>
-          </div>
-          <div class="flex items-center gap-2.5 rounded-xl border border-gray-200 px-3 py-2.5 dark:border-gray-800">
-            <AppIcon name="truck" class="text-gray-400" />
-            <div>
-              <p class="text-theme-xs text-gray-500 dark:text-gray-400">{{ t('courierStock.onCourier') }}</p>
-              <p class="text-theme-sm font-semibold text-gray-800 dark:text-white/90">{{ money(transferOnCourier) }}</p>
-            </div>
-          </div>
+        <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <AppSelect v-model="transferCourierId" icon="user" :label="t('common.courier')">
+            <option value="">{{ t('common.select') }}</option>
+            <option v-for="c in couriers" :key="c.id" :value="String(c.id)">{{ c.fullName }}</option>
+          </AppSelect>
+          <AppInput
+            v-model="transferSearch"
+            icon="box"
+            :label="t('common.product')"
+            :placeholder="t('common.search')"
+            :disabled="!transferCourierId"
+          />
         </div>
 
-        <AppInput
-          v-model="transferForm.quantity"
-          icon="hash"
-          type="number"
-          :label="t('common.quantity')"
-          :suffix="transferProduct ? enumLabel('unitType', transferProduct.unitType, '') : ''"
-          :error="transferExceeds ? t('errors.insufficientStock') : undefined"
-        />
-
-        <p
-          v-if="transferProduct && Number(transferForm.quantity) > 0 && !transferExceeds"
-          class="flex items-center gap-2 rounded-xl bg-brand-50 px-3 py-2.5 text-theme-sm text-brand-600 dark:bg-brand-500/10 dark:text-brand-400"
-        >
-          <AppIcon name="arrow-up-right" class="size-4.5" />
-          {{ t('courierStock.afterTransfer', {
-            store: money(Number(transferProduct.storeQuantity ?? 0) - Number(transferForm.quantity)),
-            courier: money(transferOnCourier + Number(transferForm.quantity)),
-          }) }}
+        <p v-if="!transferCourierId" class="rounded-xl border border-dashed border-gray-300 px-4 py-8 text-center text-theme-sm text-gray-500 dark:border-gray-700 dark:text-gray-400">
+          {{ t('courierStock.needCourier') }}
         </p>
+        <div v-else class="overflow-hidden rounded-xl border border-gray-200 dark:border-gray-800">
+          <div class="flex items-center justify-between border-b border-gray-200 px-4 py-2.5 text-theme-sm text-gray-600 dark:border-gray-800 dark:text-gray-300">
+            <span>{{ t('courierStock.pickProducts') }}</span>
+            <span class="text-theme-xs text-gray-500">{{ t('courierStock.selectedItems', { count: transferItems.length }) }}</span>
+          </div>
+          <div class="max-h-[min(52vh,520px)] overflow-y-auto">
+            <table class="min-w-full divide-y divide-gray-100 dark:divide-gray-800">
+              <thead class="sticky top-0 bg-gray-50 dark:bg-gray-dark">
+                <tr>
+                  <th class="px-4 py-2.5 text-left text-theme-xs font-medium text-gray-500">{{ t('common.product') }}</th>
+                  <th class="px-4 py-2.5 text-right text-theme-xs font-medium text-gray-500">{{ t('courierStock.inStore') }}</th>
+                  <th class="px-4 py-2.5 text-right text-theme-xs font-medium text-gray-500">{{ t('courierStock.onCourier') }}</th>
+                  <th class="px-4 py-2.5 text-right text-theme-xs font-medium text-gray-500">{{ t('common.quantity') }}</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
+                <tr v-for="p in transferProducts" :key="p.id">
+                  <td class="px-4 py-2.5 text-theme-sm font-medium text-gray-800 dark:text-white/90">
+                    {{ p.name }}
+                    <span class="ml-1 text-theme-xs font-normal text-gray-400">{{ enumLabel('unitType', p.unitType, '') }}</span>
+                  </td>
+                  <td class="px-4 py-2.5 text-right text-theme-sm text-gray-700 dark:text-gray-300">{{ money(p.storeQuantity) }}</td>
+                  <td class="px-4 py-2.5 text-right text-theme-sm text-gray-700 dark:text-gray-300">{{ money(onCourierQty(p.id)) }}</td>
+                  <td class="px-4 py-2.5">
+                    <input
+                      :value="transferQty[String(p.id)] || ''"
+                      type="number"
+                      min="0"
+                      :max="Number(p.storeQuantity ?? 0)"
+                      class="ml-auto block h-10 w-28 rounded-lg border border-gray-300 bg-transparent px-3 text-right text-theme-sm text-gray-800 shadow-theme-xs focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:text-white/90"
+                      @input="setTransferQty(p.id, ($event.target as HTMLInputElement).value, Number(p.storeQuantity ?? 0))"
+                    />
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <p v-if="!transferProducts.length" class="px-4 py-8 text-center text-theme-sm text-gray-500">{{ t('store.empty') }}</p>
+          </div>
+        </div>
 
         <div class="flex justify-end gap-2 border-t border-gray-100 pt-4 dark:border-gray-800">
           <AppButton type="button" variant="secondary" @click="transferOpen = false">
             <AppIcon name="x" class="size-4.5" />
             {{ t('common.cancel') }}
           </AppButton>
-          <AppButton type="submit" :loading="transferSaving" :disabled="transferExceeds">
+          <AppButton type="submit" :loading="transferSaving" :disabled="!transferCourierId || !transferItems.length || transferExceeds">
             <AppIcon v-if="!transferSaving" name="send" class="size-4.5" />
             {{ t('courierStock.give') }}
           </AppButton>

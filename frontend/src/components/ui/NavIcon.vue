@@ -108,6 +108,14 @@ defineProps<{ name: string; active?: boolean }>()
       <rect x="9" y="2.5" width="6" height="4" rx="1.2" />
       <path d="M9 12.5L11 14.5L15.5 10" />
     </g>
+    <!-- audit log -->
+    <g v-else-if="name === 'audit'" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M8 4.5H7C5.9 4.5 5 5.4 5 6.5V19.5C5 20.6 5.9 21.5 7 21.5H17C18.1 21.5 19 20.6 19 19.5V6.5C19 5.4 18.1 4.5 17 4.5H16" />
+      <rect x="8.5" y="2.5" width="7" height="4" rx="1.2" />
+      <path d="M8.5 11H15.5" />
+      <path d="M8.5 14.5H15.5" />
+      <path d="M8.5 18H13" />
+    </g>
     <!-- fallback -->
     <circle v-else cx="12" cy="12" r="4" fill="currentColor" />
   </svg>

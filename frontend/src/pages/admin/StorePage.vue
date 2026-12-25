@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useAuthStore } from '@/stores/auth.store'
 import { enumLabel } from '@/i18n'
-import { addStoreArrival, fetchStockReport, fetchStore, fetchStoreStatistics } from '@/api/store.api'
+import { addStoreArrival, fetchStockReport, fetchStore, fetchStoreStatistics, updateStoreArrival } from '@/api/store.api'
 import AppBadge from '@/components/ui/AppBadge.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
@@ -13,9 +14,11 @@ import DataTable from '@/components/ui/DataTable.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import StatCard from '@/components/ui/StatCard.vue'
 import type { StockReportResponse, StoreResponse, StoreStatisticsResponse } from '@/types/api'
-import { apiError, isoDate, money, statusTone } from '@/utils/format'
+import { apiError, excelDateTime, isoDate, money, statusTone } from '@/utils/format'
 
 const { t } = useI18n()
+const auth = useAuthStore()
+const readOnly = computed(() => auth.role === 'VIEWER')
 const items = ref<StoreResponse[]>([])
 const stats = ref<StoreStatisticsResponse | null>(null)
 const loading = ref(false)
@@ -29,6 +32,14 @@ const selected = ref<StoreResponse | null>(null)
 const arrivalForm = reactive({
   quantity: '',
   dateOfArrival: '',
+  comment: '',
+})
+
+const correctOpen = ref(false)
+const correctSaving = ref(false)
+const correctError = ref('')
+const correctForm = reactive({
+  quantity: '',
   comment: '',
 })
 
@@ -56,6 +67,45 @@ function openArrival(row: StoreResponse) {
   arrivalForm.comment = ''
   arrivalError.value = ''
   arrivalOpen.value = true
+}
+
+function openCorrect(row: StoreResponse) {
+  selected.value = row
+  correctForm.quantity = String(row.storeQuantity ?? 0)
+  correctForm.comment = ''
+  correctError.value = ''
+  correctOpen.value = true
+}
+
+async function saveCorrect() {
+  if (!selected.value) return
+  if (correctForm.quantity === '' || Number(correctForm.quantity) < 0 || Number.isNaN(Number(correctForm.quantity))) {
+    correctError.value = t('errors.quantityRequired')
+    return
+  }
+  if (Number(correctForm.quantity) === Number(selected.value.storeQuantity ?? 0)) {
+    correctError.value = t('errors.stockUnchanged')
+    return
+  }
+  if (!correctForm.comment.trim()) {
+    correctError.value = t('errors.commentRequired')
+    return
+  }
+  correctSaving.value = true
+  correctError.value = ''
+  try {
+    await updateStoreArrival(selected.value.storeId, {
+      quantity: Number(correctForm.quantity),
+      dateOfArrival: isoDate(new Date()),
+      comment: correctForm.comment.trim(),
+    })
+    correctOpen.value = false
+    await loadStore()
+  } catch (e) {
+    correctError.value = apiError(e, 'errors.correctArrivalFailed')
+  } finally {
+    correctSaving.value = false
+  }
 }
 
 async function saveArrival() {
@@ -92,7 +142,9 @@ async function exportExcel() {
     const rows = res.data || []
     const sum = (pick: (r: StockReportResponse) => number | undefined) =>
       rows.reduce((s, r) => s + Number(pick(r) ?? 0), 0)
-    const today = isoDate(new Date())
+    const now = new Date()
+    const today = isoDate(now)
+    const stamp = excelDateTime(now)
     const header = (value: string) => ({
       value,
       fontWeight: 'bold' as const,
@@ -113,7 +165,7 @@ async function exportExcel() {
     await writeXlsxFile(
       [
         [{ value: t('store.excelTitle'), fontWeight: 'bold', fontSize: 14, columnSpan: 6 }, null, null, null, null, null],
-        [{ value: t('store.excelDate', { date: today }), columnSpan: 6 }, null, null, null, null, null],
+        [{ value: t('store.excelDate', { date: stamp }), columnSpan: 6 }, null, null, null, null, null],
         [],
         [
           header('№'),
@@ -164,6 +216,7 @@ onMounted(loadStore)
           {{ t('store.exportExcel') }}
         </AppButton>
         <RouterLink
+          v-if="!readOnly"
           to="/admin/store-history"
           class="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-theme-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-800 dark:bg-white/5 dark:text-gray-300 dark:hover:bg-white/10"
         >
@@ -181,10 +234,10 @@ onMounted(loadStore)
     </div>
 
     <div v-if="stats" class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <StatCard :label="t('store.totalProducts')" :value="stats.totalProducts ?? 0" />
-      <StatCard :label="t('store.totalQuantity')" :value="stats.totalQuantity ?? 0" />
-      <StatCard :label="t('store.totalCost')" :value="money(stats.totalCostSum)" />
-      <StatCard :label="t('store.todayArrival')" :value="stats.todayAddedQuantity ?? 0" />
+      <StatCard :label="t('store.totalProducts')" :value="stats.totalProducts ?? 0" tone="purple" icon="layers" />
+      <StatCard :label="t('store.totalQuantity')" :value="stats.totalQuantity ?? 0" tone="brand" icon="warehouse" />
+      <StatCard :label="t('store.totalCost')" :value="money(stats.totalCostSum)" tone="success" icon="cash" />
+      <StatCard :label="t('store.todayArrival')" :value="stats.todayAddedQuantity ?? 0" tone="warning" icon="daily" />
     </div>
 
     <h2 class="mb-3 text-lg font-semibold text-gray-800 dark:text-white/90">{{ t('store.list') }}</h2>
@@ -200,7 +253,7 @@ onMounted(loadStore)
         <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.amount') }}</th>
         <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('store.arrivalDate') }}</th>
         <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.status') }}</th>
-        <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.actions') }}</th>
+        <th v-if="!readOnly" class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.actions') }}</th>
       </template>
       <tr v-for="row in items" :key="row.storeId">
         <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ row.productName || t('common.empty') }}</td>
@@ -212,8 +265,26 @@ onMounted(loadStore)
         <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">
           <AppBadge :tone="statusTone(row.storeStatus)">{{ enumLabel('status', row.storeStatus, t('common.empty')) }}</AppBadge>
         </td>
-        <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">
-          <AppButton size="sm" @click="openArrival(row)">{{ t('store.arrival') }}</AppButton>
+        <td v-if="!readOnly" class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">
+          <div class="flex flex-nowrap items-center gap-2">
+            <AppButton
+              size="sm"
+              :title="t('store.arrival')"
+              @click="openArrival(row)"
+            >
+              <AppIcon name="plus" class="size-4" />
+              {{ t('store.arrival') }}
+            </AppButton>
+            <AppButton
+              size="sm"
+              variant="warning"
+              :title="t('store.correct')"
+              @click="openCorrect(row)"
+            >
+              <AppIcon name="pencil" class="size-4" />
+              {{ t('store.correct') }}
+            </AppButton>
+          </div>
         </td>
       </tr>
     </DataTable>
@@ -237,7 +308,45 @@ onMounted(loadStore)
           <AppButton type="button" variant="secondary" @click="arrivalOpen = false">
             {{ t('common.cancel') }}
           </AppButton>
-          <AppButton type="submit" :loading="arrivalSaving">{{ t('common.save') }}</AppButton>
+          <AppButton type="submit" :loading="arrivalSaving">
+            <AppIcon v-if="!arrivalSaving" name="plus" class="size-4" />
+            {{ t('common.save') }}
+          </AppButton>
+        </div>
+      </form>
+    </AppModal>
+
+    <AppModal
+      :open="correctOpen"
+      :title="t('store.correctTitle', { name: selected?.productName || '' })"
+      @close="correctOpen = false"
+    >
+      <div
+        v-if="correctError"
+        class="mb-3 rounded-xl border border-error-100 bg-error-50 px-4 py-3 text-theme-sm text-error-600 dark:border-error-500/20 dark:bg-error-500/10"
+      >
+        {{ correctError }}
+      </div>
+      <p class="mb-3 text-theme-sm text-gray-600 dark:text-gray-400">
+        {{ t('store.correctHint') }}
+      </p>
+      <form class="space-y-3" @submit.prevent="saveCorrect">
+        <AppInput
+          :model-value="String(selected?.storeQuantity ?? 0)"
+          :label="t('store.currentQty')"
+          type="number"
+          disabled
+        />
+        <AppInput v-model="correctForm.quantity" :label="t('store.correctQty')" type="number" />
+        <AppTextarea v-model="correctForm.comment" :label="t('common.comment')" :placeholder="t('store.correctCommentHint')" />
+        <div class="flex justify-end gap-2">
+          <AppButton type="button" variant="secondary" @click="correctOpen = false">
+            {{ t('common.cancel') }}
+          </AppButton>
+          <AppButton type="submit" variant="warning" :loading="correctSaving">
+            <AppIcon v-if="!correctSaving" name="pencil" class="size-4" />
+            {{ t('store.correct') }}
+          </AppButton>
         </div>
       </form>
     </AppModal>

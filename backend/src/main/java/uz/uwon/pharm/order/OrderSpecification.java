@@ -22,7 +22,7 @@ public class OrderSpecification {
     public static Specification<Order> filter(
             Long id,
             String phone,
-            OrderStatus status,
+            List<OrderStatus> statuses,
             LocalDate from,
             LocalDate to,
             List<Long> userIds,
@@ -46,8 +46,8 @@ public class OrderSpecification {
                 ));
             }
 
-            if (status != null) {
-                predicates.add(cb.equal(root.get("orderStatus"), status));
+            if (statuses != null && !statuses.isEmpty()) {
+                predicates.add(root.get("orderStatus").in(statuses));
             }
 
             if (from != null) {

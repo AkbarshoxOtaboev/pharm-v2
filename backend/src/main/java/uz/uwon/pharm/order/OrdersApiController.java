@@ -34,6 +34,7 @@ public class OrdersApiController {
             @RequestParam(required = false) Long id,
             @RequestParam(required = false) String phone,
             @RequestParam(required = false) OrderStatus status,
+            @RequestParam(required = false) List<OrderStatus> statuses,
             @RequestParam(required = false) Long userId,
             @RequestParam(required = false) List<Long> userIds,
             @RequestParam(required = false) Long regionId,
@@ -47,7 +48,7 @@ public class OrdersApiController {
             @RequestParam(defaultValue = "20") int size) {
         OrderPageResponse<OrderResponse> result =
                 orderService.getOrders(
-                        id, phone, status, fromDate, toDate, page, size,
+                        id, phone, mergeStatuses(status, statuses), fromDate, toDate, page, size,
                         mergeIds(userId, userIds),
                         mergeIds(regionId, regionIds),
                         mergeIds(districtId, districtIds),
@@ -63,7 +64,7 @@ public class OrdersApiController {
     }
 
     @GetMapping("/export")
-    @PreAuthorize("hasAnyRole('ADMIN','OPERATOR')")
+    @PreAuthorize("hasAnyRole('ADMIN','OPERATOR','VIEWER')")
     public ResponseEntity<byte[]> exportExcel(
             @RequestParam(required = false) Long regionId,
             @RequestParam(required = false) List<Long> regionIds,
@@ -72,6 +73,7 @@ public class OrdersApiController {
             @RequestParam(required = false) Long userId,
             @RequestParam(required = false) List<Long> userIds,
             @RequestParam(required = false) OrderStatus status,
+            @RequestParam(required = false) List<OrderStatus> statuses,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate
@@ -83,7 +85,7 @@ public class OrdersApiController {
                 districtIds,
                 mergeIds(userId, userIds),
                 categoryIds,
-                status,
+                mergeStatuses(status, statuses),
                 from,
                 to
         );
@@ -98,6 +100,17 @@ public class OrdersApiController {
     @GetMapping("/{id}")
     public ApiResponse<OrderDetailResponse> detail(@PathVariable Long id) {
         return ApiResponse.ok(orderService.orderDetailResponses(id));
+    }
+
+    private static List<OrderStatus> mergeStatuses(OrderStatus single, List<OrderStatus> many) {
+        LinkedHashSet<OrderStatus> values = new LinkedHashSet<>();
+        if (single != null) values.add(single);
+        if (many != null) {
+            for (OrderStatus value : many) {
+                if (value != null) values.add(value);
+            }
+        }
+        return values.isEmpty() ? null : new ArrayList<>(values);
     }
 
     private static List<Long> mergeIds(Long single, List<Long> many) {
@@ -125,7 +138,7 @@ public class OrdersApiController {
 
     @PatchMapping("/{id}/status")
     public ApiResponse<Void> updateStatus(@PathVariable Long id, @RequestBody Map<String, String> body) {
-        orderService.updateStatus(id, body.get("status"));
+        orderService.updateStatus(id, body.get("status"), body.get("comment"));
         return ApiResponse.ok(null);
     }
 }

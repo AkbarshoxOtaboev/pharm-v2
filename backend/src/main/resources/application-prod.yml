@@ -46,6 +46,8 @@ app:
     username: ${ADMIN_USERNAME:}
     password: ${ADMIN_PASSWORD:}
     full-name: ${ADMIN_FULL_NAME:Administrator}
+  audit:
+    retention-days: ${AUDIT_RETENTION_DAYS:90}
 
 logging:
   level:

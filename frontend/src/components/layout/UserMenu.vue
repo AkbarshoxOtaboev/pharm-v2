@@ -28,7 +28,7 @@ async function onLogout() {
 
 function goProfile() {
   open.value = false
-  router.push('/admin/profile')
+  router.push(auth.role === 'VIEWER' ? '/viewer/profile' : '/admin/profile')
 }
 </script>
 

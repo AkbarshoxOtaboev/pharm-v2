@@ -135,7 +135,7 @@ function ensureStyle() {
         margin: 0;
         page-break-inside: avoid;
         break-inside: avoid;
-        font: 11px/1.3 Arial, sans-serif;
+        font: 17px/1.45 Arial, sans-serif;
       }
       #${HOST_ID} .cut {
         margin: 4mm 0;
@@ -156,7 +156,7 @@ function ensureStyle() {
       #${HOST_ID} table { width: 100%; border-collapse: collapse; }
       #${HOST_ID} th, #${HOST_ID} td {
         border: 1px solid #222;
-        padding: 2px 6px;
+        padding: 5px 8px;
         text-align: left;
         vertical-align: top;
         background: #fff !important;
@@ -169,13 +169,13 @@ function ensureStyle() {
       #${HOST_ID} .empty { text-align: center; }
       #${HOST_ID} .total {
         margin: 1.5mm 0 0;
-        font-size: 12px;
+        font-size: 20px;
         font-weight: 700;
         display: flex;
         justify-content: flex-end;
         gap: 16px;
       }
-      #${HOST_ID} em { font-style: normal; font-size: 10px; }
+      #${HOST_ID} em { font-style: normal; font-size: 15px; }
     }
   `
 }

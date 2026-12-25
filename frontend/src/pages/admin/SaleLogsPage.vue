@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { useAuthStore } from '@/stores/auth.store'
 import { fetchCategories } from '@/api/categories.api'
 import { fetchSaleLogs } from '@/api/saleLogs.api'
 import AppBadge from '@/components/ui/AppBadge.vue'
@@ -48,6 +49,8 @@ function lineValue(row: SaleLogResponse) {
 const REFRESH_MS = 30_000
 
 const { t } = useI18n()
+const auth = useAuthStore()
+const orderDetailPath = (id: number) => (auth.role === 'VIEWER' ? `/viewer/orders/${id}` : `/admin/orders/${id}`)
 const logs = ref<SaleLogResponse[]>([])
 const categories = ref<CategoryResponse[]>([])
 const loading = ref(false)
@@ -438,7 +441,7 @@ const updatedLabel = computed(() =>
             <div class="flex flex-wrap items-center gap-2">
               <RouterLink
                 v-if="group.orderId != null"
-                :to="`/admin/orders/${group.orderId}`"
+                :to="orderDetailPath(group.orderId)"
                 class="text-theme-sm font-semibold text-brand-500 hover:text-brand-600 hover:underline"
               >
                 #{{ group.orderId }}

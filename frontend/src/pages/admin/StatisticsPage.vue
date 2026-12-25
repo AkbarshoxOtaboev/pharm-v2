@@ -5,6 +5,7 @@ import { fetchCourierMonthStats, fetchDailyStats } from '@/api/orders.api'
 import DailyLineChart from '@/components/charts/DailyLineChart.vue'
 import CourierRankChart from '@/components/charts/CourierRankChart.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
+import SalesStatsPage from '@/pages/admin/SalesStatsPage.vue'
 import type { CourierMonthStat, DailyStatDTO } from '@/types/api'
 import { apiError, dateTime } from '@/utils/format'
 
@@ -170,6 +171,10 @@ onMounted(async () => {
         color="#f79009"
         format="count"
       />
+    </div>
+
+    <div class="mt-8 border-t border-gray-200 pt-8 dark:border-gray-800">
+      <SalesStatsPage embedded />
     </div>
   </div>
 </template>

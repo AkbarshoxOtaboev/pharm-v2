@@ -5,7 +5,7 @@ withDefaults(
     value: string | number
     hint?: string
     tone?: 'brand' | 'success' | 'warning' | 'error' | 'purple' | 'cyan'
-    icon?: 'users' | 'orders' | 'delivered' | 'cancelled' | 'daily' | 'monthly' | 'layers' | 'cash' | 'wallet' | 'truck' | 'gift'
+    icon?: 'users' | 'orders' | 'delivered' | 'cancelled' | 'daily' | 'monthly' | 'layers' | 'cash' | 'wallet' | 'truck' | 'gift' | 'warehouse'
   }>(),
   { tone: 'brand', icon: 'orders' },
 )
@@ -88,6 +88,10 @@ const toneClass: Record<string, string> = {
             <path d="M12 10V21M3 14H21" />
             <path d="M12 10C12 10 8 5 6 7C4.5 8.5 6.5 10 8.5 10H12" />
             <path d="M12 10C12 10 16 5 18 7C19.5 8.5 17.5 10 15.5 10H12" />
+          </template>
+          <template v-else-if="icon === 'warehouse'">
+            <path d="M3 21V9L12 4L21 9V21" />
+            <path d="M7 21V13H17V21M7 17H17" />
           </template>
           <template v-else-if="icon === 'daily'">
             <rect x="3" y="5" width="18" height="16" rx="2" />

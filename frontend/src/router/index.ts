@@ -77,8 +77,7 @@ const router = createRouter({
         },
         {
           path: 'sales-stats',
-          name: 'admin-sales-stats',
-          component: () => import('@/pages/admin/SalesStatsPage.vue'),
+          redirect: '/admin/statistics',
         },
         {
           path: 'categories',
@@ -89,6 +88,11 @@ const router = createRouter({
           path: 'locations',
           name: 'admin-locations',
           component: () => import('@/pages/admin/LocationsPage.vue'),
+        },
+        {
+          path: 'audit-logs',
+          name: 'admin-audit-logs',
+          component: () => import('@/pages/admin/AuditLogsPage.vue'),
         },
         {
           path: 'products',
@@ -180,14 +184,50 @@ const router = createRouter({
     },
     {
       path: '/viewer',
-      component: () => import('@/layouts/SimpleLayout.vue'),
+      component: () => import('@/layouts/ViewerLayout.vue'),
       meta: { roles: ['VIEWER'] },
       children: [
         {
+          path: '',
+          redirect: '/viewer/orders',
+        },
+        {
           path: 'dashboard',
-          name: 'viewer-dashboard',
-          component: () => import('@/pages/PlaceholderPage.vue'),
-          props: { titleKey: 'placeholder.viewer' },
+          redirect: '/viewer/orders',
+        },
+        {
+          path: 'statistics',
+          redirect: '/viewer/orders',
+        },
+        {
+          path: 'orders',
+          name: 'viewer-orders',
+          component: () => import('@/pages/admin/OrdersPage.vue'),
+        },
+        {
+          path: 'orders/:id',
+          name: 'viewer-orders-detail',
+          component: () => import('@/pages/admin/OrderDetailPage.vue'),
+        },
+        {
+          path: 'sale-logs',
+          name: 'viewer-sale-logs',
+          component: () => import('@/pages/admin/SaleLogsPage.vue'),
+        },
+        {
+          path: 'store',
+          name: 'viewer-store',
+          component: () => import('@/pages/admin/StorePage.vue'),
+        },
+        {
+          path: 'courier-stock',
+          name: 'viewer-courier-stock',
+          component: () => import('@/pages/admin/CourierStockPage.vue'),
+        },
+        {
+          path: 'profile',
+          name: 'viewer-profile',
+          component: () => import('@/pages/admin/ProfilePage.vue'),
         },
       ],
     },

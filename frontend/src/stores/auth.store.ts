@@ -2,13 +2,14 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import * as authApi from '@/api/auth.api'
 import type { AuthResponse, MeResponse, Role } from '@/types/api'
+import { clearAuditSession, startAuditSession } from '@/utils/auditSession'
 import { touchActivity } from '@/utils/sessionIdle'
 
 const ROLE_HOME: Record<Role, string> = {
   ADMIN: '/admin/dashboard',
   OPERATOR: '/operator/dashboard',
   COURIER: '/courier/dashboard',
-  VIEWER: '/viewer/dashboard',
+  VIEWER: '/viewer/orders',
 }
 
 export const useAuthStore = defineStore('auth', () => {
@@ -67,8 +68,10 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function login(user: string, password: string) {
+    startAuditSession()
     const res = await authApi.login(user, password)
     if (!res.success || !res.data) {
+      clearAuditSession()
       throw new Error(res.error?.code || res.error?.message || 'errors.loginFailed')
     }
     applyAuthResponse(res.data)
@@ -136,6 +139,7 @@ export const useAuthStore = defineStore('auth', () => {
     status.value = ''
     role.value = null
     persist()
+    clearAuditSession()
   }
 
   async function logout() {

@@ -60,6 +60,9 @@ defineProps<{ name: string }>()
     <template v-else-if="name === 'plus'">
       <path d="M12 5V19M5 12H19" />
     </template>
+    <template v-else-if="name === 'minus'">
+      <path d="M5 12H19" />
+    </template>
     <template v-else-if="name === 'pencil'">
       <path d="M4 20H8L18.5 9.5C19.33 8.67 19.33 7.33 18.5 6.5L17.5 5.5C16.67 4.67 15.33 4.67 14.5 5.5L4 16V20Z" />
       <path d="M13.5 6.5L17.5 10.5" />

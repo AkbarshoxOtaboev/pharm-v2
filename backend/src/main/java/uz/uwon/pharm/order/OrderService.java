@@ -15,9 +15,10 @@ public interface OrderService {
     List<OrderResponse> findAll();
     OrderDetailResponse orderDetailResponses(Long orderId);
 
-    OrderPageResponse<OrderResponse> getOrders(Long id, String phone, OrderStatus status, LocalDate fromDate, LocalDate toDate, int page, int size, List<Long> userIds, List<Long> regionIds, List<Long> districtIds, List<Long> categoryIds);
+    OrderPageResponse<OrderResponse> getOrders(Long id, String phone, List<OrderStatus> statuses, LocalDate fromDate, LocalDate toDate, int page, int size, List<Long> userIds, List<Long> regionIds, List<Long> districtIds, List<Long> categoryIds);
 
     void updateStatus(Long id, String status);
+    void updateStatus(Long id, String status, String comment);
     List<OrderDetailResponse> findOrdersByUserAndStatus(Long userId, OrderStatus orderStatus, LocalDateTime startDate, LocalDateTime endDate);
     List<OrderDetailResponse> fetchOrdersByCourierAndStatus(Long userId, OrderStatus orderStatus);
     void setOrderStatusAndComment(Long orderId, String status, String comment, MultipartFile file);

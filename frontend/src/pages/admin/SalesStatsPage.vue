@@ -17,6 +17,8 @@ const PAGE_SIZES = [50, 100, 150, 200, 0]
 const REFRESH_MS = 30_000
 const SEGMENTS: CustomerSalesSegment[] = ['ORDERED', 'NONE', 'CANCELLED']
 
+const props = withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
+
 const { t } = useI18n()
 const error = ref('')
 const updatedAt = ref<Date | null>(null)
@@ -199,7 +201,11 @@ onBeforeUnmount(() => clearInterval(timer))
 
 <template>
   <div>
-    <PageHeader :title="t('salesStats.title')" :subtitle="t('salesStats.subtitle')" />
+    <PageHeader v-if="!props.embedded" :title="t('salesStats.title')" :subtitle="t('salesStats.subtitle')" />
+    <div v-else class="mb-4">
+      <h2 class="text-lg font-semibold text-gray-800 dark:text-white/90">{{ t('salesStats.title') }}</h2>
+      <p class="mt-1 text-theme-sm text-gray-500 dark:text-gray-400">{{ t('salesStats.subtitle') }}</p>
+    </div>
 
     <div
       v-if="error"

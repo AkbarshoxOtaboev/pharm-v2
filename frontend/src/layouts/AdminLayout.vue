@@ -29,10 +29,9 @@ const navGroups = computed(() => [
     label: t('nav.groupSales'),
     items: [
       { to: '/admin/orders', label: t('nav.orders'), icon: 'orders' },
-      { to: '/admin/customers', label: t('nav.customers'), icon: 'customers' },
-      { to: '/admin/couriers', label: t('nav.couriers'), icon: 'courier' },
-      { to: '/admin/sales-stats', label: t('nav.salesStats'), icon: 'report' },
       { to: '/admin/sale-logs', label: t('nav.saleLogs'), icon: 'sales' },
+      { to: '/admin/couriers', label: t('nav.couriers'), icon: 'courier' },
+      { to: '/admin/customers', label: t('nav.customers'), icon: 'customers' },
     ],
   },
   {
@@ -60,6 +59,7 @@ const navGroups = computed(() => [
       { to: '/admin/users', label: t('nav.users'), icon: 'users' },
       { to: '/admin/categories', label: t('nav.categories'), icon: 'categories' },
       { to: '/admin/locations', label: t('nav.locations'), icon: 'locations' },
+      { to: '/admin/audit-logs', label: t('nav.auditLogs'), icon: 'audit' },
     ],
   },
 ])
@@ -236,7 +236,7 @@ onMounted(() => {
       </header>
 
       <main class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
-        <div class="mx-auto max-w-screen-2xl p-4 md:p-6">
+        <div class="mx-auto w-full max-w-screen-2xl p-4 md:p-6 xl:max-w-[1680px] 2xl:max-w-[1920px]">
           <RouterView />
         </div>
       </main>

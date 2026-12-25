@@ -16,6 +16,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import uz.uwon.pharm.audit.AuditLogFilter;
 import uz.uwon.pharm.auth.JwtFilter;
 
 @Configuration
@@ -25,6 +26,7 @@ import uz.uwon.pharm.auth.JwtFilter;
 public class SecurityConfig {
 
     private final JwtFilter jwtFilter;
+    private final AuditLogFilter auditLogFilter;
     private final CustomUserDetailsService customUserDetailsService;
 
     @Bean
@@ -44,7 +46,10 @@ public class SecurityConfig {
                         ).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/files/**").permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/users/couriers").hasAnyRole("ADMIN", "OPERATOR", "VIEWER")
                         .requestMatchers("/api/v1/users/**").hasRole("ADMIN")
+                        .requestMatchers("/api/v1/audit-logs", "/api/v1/audit-logs/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/store", "/api/v1/store/**").hasAnyRole("ADMIN", "VIEWER")
                         .requestMatchers("/api/v1/store/**").hasRole("ADMIN")
                         .requestMatchers("/api/v1/inventory/**").hasRole("ADMIN")
                         .requestMatchers("/api/v1/statistics/courier/**").hasRole("ADMIN")
@@ -55,7 +60,10 @@ public class SecurityConfig {
                                 "/api/v1/cash-register/courier/*/return-all")
                             .hasRole("ADMIN")
                         .requestMatchers("/api/v1/courier/**").hasRole("COURIER")
-                        .requestMatchers("/api/v1/**").hasAnyRole("ADMIN", "OPERATOR", "COURIER", "VIEWER")
+                        .requestMatchers("/api/v1/auth/**").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/orders/export").hasAnyRole("ADMIN", "OPERATOR", "VIEWER")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/**").hasAnyRole("ADMIN", "OPERATOR", "COURIER", "VIEWER")
+                        .requestMatchers("/api/v1/**").hasAnyRole("ADMIN", "OPERATOR", "COURIER")
                         .requestMatchers(HttpMethod.GET,
                                 "/",
                                 "/index.html",
@@ -84,7 +92,8 @@ public class SecurityConfig {
                         ).permitAll()
                         .anyRequest().authenticated()
                 )
-                .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterAfter(auditLogFilter, JwtFilter.class);
 
         return http.build();
     }

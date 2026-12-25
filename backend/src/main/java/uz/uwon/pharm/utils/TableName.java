@@ -17,5 +17,6 @@ public interface TableName {
     String SALE_LOG = "sale_logs";
     String INVENTORY_SESSIONS = "inventory_sessions";
     String INVENTORY_LINES = "inventory_lines";
+    String AUDIT_LOGS = "audit_logs";
 
 }

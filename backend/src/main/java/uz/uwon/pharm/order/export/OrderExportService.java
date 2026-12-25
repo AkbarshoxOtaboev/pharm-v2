@@ -45,7 +45,7 @@ public class OrderExportService {
             List<Long> districtIds,
             List<Long> userIds,
             List<Long> categoryIds,
-            OrderStatus status,
+            List<OrderStatus> statuses,
             LocalDate fromDate,
             LocalDate toDate
     ) {
@@ -66,9 +66,9 @@ public class OrderExportService {
         }
 
         Specification<Order> spec = OrderSpecification.filter(
-                null, null, status, fromDate, toDate, userIds, regionIds, districtIds, categoryIds
+                null, null, statuses, fromDate, toDate, userIds, regionIds, districtIds, categoryIds
         );
-        if (status == null) {
+        if (statuses == null || statuses.isEmpty()) {
             spec = spec.and((root, query, cb) -> cb.notEqual(root.get("orderStatus"), OrderStatus.DELETED));
         }
 

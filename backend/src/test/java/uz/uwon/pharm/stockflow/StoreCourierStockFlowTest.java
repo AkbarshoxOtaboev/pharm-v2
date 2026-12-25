@@ -78,6 +78,29 @@ class StoreCourierStockFlowTest {
     }
 
     @Test
+    void correctionFixesWrongArrivalQuantity() {
+        Store store = store();
+        BigDecimal before = store.getQuantity();
+
+        StoreDTO arrival = new StoreDTO();
+        arrival.setQuantity(new BigDecimal("12"));
+        arrival.setDateOfArrival(LocalDate.now());
+        arrival.setComment("wrong arrival");
+        storeService.saveArrivalProduct(store.getId(), arrival);
+        storeRepository.flush();
+        assertBd(before.add(new BigDecimal("12")), store().getQuantity());
+
+        StoreDTO correction = new StoreDTO();
+        correction.setQuantity(before.add(new BigDecimal("10")));
+        correction.setDateOfArrival(LocalDate.now());
+        correction.setComment("12 kiritilgan, aslida 10 kelgan");
+        storeService.updateArrivalProduct(store.getId(), correction);
+        storeRepository.flush();
+
+        assertBd(before.add(new BigDecimal("10")), store().getQuantity());
+    }
+
+    @Test
     void transferFailsWhenStoreHasNotEnoughStock() {
         BigDecimal available = store().getQuantity();
         BigDecimal requested = available.add(BigDecimal.ONE);

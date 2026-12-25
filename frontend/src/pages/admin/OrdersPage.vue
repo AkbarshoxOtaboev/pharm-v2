@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useAuthStore } from '@/stores/auth.store'
 import Swal from 'sweetalert2'
 import { enumLabel } from '@/i18n'
 import {
@@ -21,11 +22,30 @@ import AppInput from '@/components/ui/AppInput.vue'
 import AppModal from '@/components/ui/AppModal.vue'
 import AppMultiSelect from '@/components/ui/AppMultiSelect.vue'
 import AppSelect from '@/components/ui/AppSelect.vue'
+import AppTextarea from '@/components/ui/AppTextarea.vue'
+import AppBadge from '@/components/ui/AppBadge.vue'
 import DataTable from '@/components/ui/DataTable.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import type { CategoryResponse, OrderDetailResponse, OrderResponse, OrderStatus, UserResponse } from '@/types/api'
-import { apiError, dateTime, fileUrl, money, statusSelectClass } from '@/utils/format'
+import { apiError, dateTime, fileUrl, money, statusSelectClass, statusTone } from '@/utils/format'
+import { splitOrderItems } from '@/utils/orderItems'
 import { printOrderReceipts, type ReceiptLabels } from '@/utils/printReceipts'
+
+const ORDER_COLUMN_KEYS = [
+  'id',
+  'customer',
+  'phone',
+  'region',
+  'address',
+  'status',
+  'amount',
+  'courier',
+  'createdAt',
+  'updatedAt',
+  'actions',
+] as const
+type OrderColumnKey = (typeof ORDER_COLUMN_KEYS)[number]
+const COLUMNS_STORAGE_KEY = 'pharm-orders-columns'
 
 const ORDER_STATUSES: OrderStatus[] = [
   'NEW',
@@ -121,6 +141,8 @@ function defaultDateRange() {
 }
 
 const { t } = useI18n()
+const auth = useAuthStore()
+const readOnly = computed(() => auth.role === 'VIEWER')
 const orders = ref<OrderResponse[]>([])
 const couriers = ref<UserResponse[]>([])
 const loading = ref(false)
@@ -131,7 +153,7 @@ const totalPages = ref(0)
 const totalElements = ref(0)
 
 const phone = ref('')
-const status = ref('')
+const statuses = ref<string[]>([])
 const courierId = ref('')
 const regionId = ref('')
 const districtId = ref('')
@@ -148,9 +170,78 @@ const filteredDistricts = computed(() => {
   return allDistricts.value.filter((d) => d.regionId === rid)
 })
 
+const statusFilterOptions = computed(() =>
+  ORDER_STATUSES.filter((s) => !(readOnly.value && s === 'DELETED')).map((s) => ({
+    value: s,
+    label: enumLabel('orderStatus', s),
+  })),
+)
+
+function defaultColumns(): Record<OrderColumnKey, boolean> {
+  return Object.fromEntries(ORDER_COLUMN_KEYS.map((key) => [key, true])) as Record<OrderColumnKey, boolean>
+}
+
+function loadColumns(): Record<OrderColumnKey, boolean> {
+  const base = defaultColumns()
+  try {
+    const raw = localStorage.getItem(COLUMNS_STORAGE_KEY)
+    if (!raw) return base
+    const parsed = JSON.parse(raw) as Partial<Record<OrderColumnKey, boolean>>
+    for (const key of ORDER_COLUMN_KEYS) {
+      if (typeof parsed[key] === 'boolean') base[key] = parsed[key]!
+    }
+    if (!ORDER_COLUMN_KEYS.some((key) => base[key])) return defaultColumns()
+  } catch {
+    /* ignore */
+  }
+  return base
+}
+
+const columnsOpen = ref(false)
+const visibleColumns = ref<Record<OrderColumnKey, boolean>>(loadColumns())
+
+watch(
+  visibleColumns,
+  (value) => {
+    try {
+      localStorage.setItem(COLUMNS_STORAGE_KEY, JSON.stringify(value))
+    } catch {
+      /* ignore */
+    }
+  },
+  { deep: true },
+)
+
+const columnDefs = computed(() => [
+  { key: 'id' as const, label: t('common.id') },
+  { key: 'customer' as const, label: t('common.customer') },
+  { key: 'phone' as const, label: t('common.phone') },
+  { key: 'region' as const, label: `${t('locations.region')} / ${t('locations.place')}` },
+  { key: 'address' as const, label: t('common.address') },
+  { key: 'status' as const, label: t('common.status') },
+  { key: 'amount' as const, label: t('common.amount') },
+  { key: 'courier' as const, label: t('common.courier') },
+  { key: 'createdAt' as const, label: t('common.createdAt') },
+  { key: 'updatedAt' as const, label: t('common.updatedAt') },
+  { key: 'actions' as const, label: t('common.actions') },
+])
+
+function colOn(key: OrderColumnKey) {
+  return visibleColumns.value[key]
+}
+
+function setColumn(key: OrderColumnKey, on: boolean) {
+  if (!on && ORDER_COLUMN_KEYS.filter((item) => visibleColumns.value[item]).length <= 1) return
+  visibleColumns.value = { ...visibleColumns.value, [key]: on }
+}
+
+function showAllColumns() {
+  visibleColumns.value = defaultColumns()
+}
+
 const excelOpen = ref(false)
 const excelCourierIds = ref<string[]>([])
-const excelStatus = ref('')
+const excelStatuses = ref<string[]>([])
 const excelRegionIds = ref<string[]>([])
 const excelDistrictIds = ref<string[]>([])
 const excelCategoryIds = ref<string[]>([])
@@ -171,9 +262,11 @@ const detailOpen = ref(false)
 const detailLoading = ref(false)
 const detailError = ref('')
 const detail = ref<OrderDetailResponse | null>(null)
+const detailItemGroups = computed(() => splitOrderItems(detail.value?.items))
 const detailNotes = ref<OrderDeliveredInfoResponse[]>([])
 const statusSaving = ref(false)
 const newStatus = ref('')
+const statusComment = ref('')
 
 const commentsOpen = ref(false)
 const commentsLoading = ref(false)
@@ -186,7 +279,7 @@ const printLoading = ref(false)
 const printBusy = ref(false)
 const printError = ref('')
 const printCourierId = ref('')
-const printStatus = ref('')
+const printStatuses = ref<string[]>([])
 const printRegionIds = ref<string[]>([])
 const printDistrictIds = ref<string[]>([])
 const printFromDate = ref(dateDefaults.from)
@@ -208,7 +301,7 @@ async function load() {
       size: Number(size.value) || 50,
     }
     if (phone.value.trim()) params.phone = phone.value.trim()
-    if (status.value) params.status = status.value
+    if (statuses.value.length) params.statuses = statuses.value as OrderStatus[]
     if (courierId.value) params.userId = Number(courierId.value)
     if (regionId.value) params.regionId = Number(regionId.value)
     if (districtId.value) params.districtId = Number(districtId.value)
@@ -236,7 +329,7 @@ function scheduleLoad(resetPage = true) {
 
 function resetFilters() {
   phone.value = ''
-  status.value = ''
+  statuses.value = []
   courierId.value = ''
   regionId.value = ''
   districtId.value = ''
@@ -248,7 +341,7 @@ function resetFilters() {
   load()
 }
 
-watch([phone, status, courierId, regionId, districtId, fromDate, toDate], () => scheduleLoad(true))
+watch([phone, statuses, courierId, regionId, districtId, fromDate, toDate], () => scheduleLoad(true), { deep: true })
 watch(size, () => scheduleLoad(true))
 watch(regionId, () => {
   if (districtId.value && !filteredDistricts.value.some((d) => String(d.id) === districtId.value)) {
@@ -275,7 +368,7 @@ async function loadExcelOrders() {
       size: -1,
       userIds: excelCourierIds.value.map(Number),
     }
-    if (excelStatus.value) params.status = excelStatus.value as OrderStatus
+    if (excelStatuses.value.length) params.statuses = excelStatuses.value as OrderStatus[]
     if (excelRegionIds.value.length) params.regionIds = excelRegionIds.value.map(Number)
     if (excelDistrictIds.value.length) params.districtIds = excelDistrictIds.value.map(Number)
     if (excelCategoryIds.value.length) params.categoryIds = excelCategoryIds.value.map(Number)
@@ -287,7 +380,7 @@ async function loadExcelOrders() {
     if (wait) await new Promise((resolve) => setTimeout(resolve, wait))
     if (seq !== excelLoadSeq) return
     const rows = res.data || []
-    excelOrders.value = excelStatus.value ? rows : rows.filter((o) => o.orderStatus !== 'DELETED')
+    excelOrders.value = excelStatuses.value.length ? rows : rows.filter((o) => o.orderStatus !== 'DELETED')
   } catch (e) {
     if (seq !== excelLoadSeq) return
     excelError.value = apiError(e, 'errors.loadOrders')
@@ -303,7 +396,7 @@ function openExcelModal() {
   excelOrders.value = []
   excelLoading.value = false
   excelCourierIds.value = []
-  excelStatus.value = status.value
+  excelStatuses.value = [...statuses.value]
   excelRegionIds.value = regionId.value ? [regionId.value] : []
   excelDistrictIds.value = districtId.value ? [districtId.value] : []
   excelCategoryIds.value = []
@@ -316,7 +409,7 @@ function openExcelModal() {
 }
 
 watch(
-  [excelCourierIds, excelStatus, excelRegionIds, excelDistrictIds, excelCategoryIds, excelFromDate, excelToDate],
+  [excelCourierIds, excelStatuses, excelRegionIds, excelDistrictIds, excelCategoryIds, excelFromDate, excelToDate],
   () => {
     if (excelOpen.value && !excelFilterSilent) void loadExcelOrders()
   },
@@ -333,7 +426,7 @@ async function exportExcel() {
       regionIds: excelRegionIds.value.length ? excelRegionIds.value.map(Number) : undefined,
       districtIds: excelDistrictIds.value.length ? excelDistrictIds.value.map(Number) : undefined,
       categoryIds: excelCategoryIds.value.length ? excelCategoryIds.value.map(Number) : undefined,
-      status: excelStatus.value ? (excelStatus.value as OrderStatus) : undefined,
+      statuses: excelStatuses.value.length ? (excelStatuses.value as OrderStatus[]) : undefined,
       fromDate: excelFromDate.value,
       toDate: excelToDate.value,
     })
@@ -356,6 +449,7 @@ async function openDetail(id: number) {
     detail.value = res.data
     detailNotes.value = notesRes.data || []
     newStatus.value = res.data?.status || ''
+    statusComment.value = ''
   } catch (e) {
     detailError.value = apiError(e, 'errors.loadOrderDetail')
   } finally {
@@ -460,7 +554,7 @@ async function loadPrintOrders() {
   const started = Date.now()
   try {
     const params: OrderListParams = { page: 0, size: -1, userId: Number(printCourierId.value) }
-    if (printStatus.value) params.status = printStatus.value as OrderStatus
+    if (printStatuses.value.length) params.statuses = printStatuses.value as OrderStatus[]
     if (printRegionIds.value.length) params.regionIds = printRegionIds.value.map(Number)
     if (printDistrictIds.value.length) params.districtIds = printDistrictIds.value.map(Number)
     if (printFromDate.value) params.fromDate = printFromDate.value
@@ -488,7 +582,7 @@ function openPrintModal() {
   printLoading.value = false
   printFilterSilent = true
   printCourierId.value = ''
-  printStatus.value = status.value
+  printStatuses.value = [...statuses.value]
   printRegionIds.value = regionId.value ? [regionId.value] : []
   printDistrictIds.value = districtId.value ? [districtId.value] : []
   printFromDate.value = fromDate.value
@@ -627,17 +721,19 @@ watch(printRegionIds, () => {
   if (next.length !== printDistrictIds.value.length) printDistrictIds.value = next
 })
 
-watch([printCourierId, printStatus, printRegionIds, printDistrictIds, printFromDate, printToDate], () => {
+watch([printCourierId, printStatuses, printRegionIds, printDistrictIds, printFromDate, printToDate], () => {
   if (printOpen.value && !printFilterSilent) void loadPrintOrders()
 }, { deep: true })
 
 async function saveStatus() {
   if (!detail.value?.orderId || !newStatus.value) return
   if (isStatusLocked(detail.value.status)) return
+  if (newStatus.value === detail.value.status) return
   statusSaving.value = true
   detailError.value = ''
   try {
-    await updateOrderStatus(detail.value.orderId, newStatus.value)
+    await updateOrderStatus(detail.value.orderId, newStatus.value, statusComment.value)
+    statusComment.value = ''
     await openDetail(detail.value.orderId)
     await load()
   } catch (e) {
@@ -670,6 +766,10 @@ async function onRowStatusChange(order: OrderResponse, event: Event) {
       to: enumLabel('orderStatus', next),
     }),
     icon: 'question',
+    input: 'textarea',
+    inputLabel: t('orders.statusComment'),
+    inputPlaceholder: t('orders.statusCommentPlaceholder'),
+    inputAttributes: { maxlength: '200' },
     showCancelButton: true,
     confirmButtonText: t('common.save'),
     cancelButtonText: t('common.cancel'),
@@ -684,7 +784,7 @@ async function onRowStatusChange(order: OrderResponse, event: Event) {
   }
 
   try {
-    await updateOrderStatus(order.id, next)
+    await updateOrderStatus(order.id, next, typeof result.value === 'string' ? result.value : '')
     order.orderStatus = next
     await Swal.fire({
       icon: 'success',
@@ -727,22 +827,29 @@ onMounted(async () => {
   <div>
     <PageHeader :title="t('orders.title')" :subtitle="t('orders.subtitle')">
       <template #actions>
+        <AppButton variant="secondary" @click="columnsOpen = true">
+          <AppIcon name="settings" class="size-4.5" />
+          {{ t('orders.columns') }}
+        </AppButton>
         <AppButton variant="success" @click="openExcelModal">
           <AppIcon name="download" class="size-4.5" />
           {{ t('orders.exportExcel') }}
         </AppButton>
-        <AppButton variant="secondary" @click="openPrintModal">{{ t('orders.printChecks') }}</AppButton>
-        <AppButton @click="$router.push('/admin/orders/create')">{{ t('orders.newOrder') }}</AppButton>
+        <AppButton v-if="!readOnly" variant="secondary" @click="openPrintModal">{{ t('orders.printChecks') }}</AppButton>
+        <AppButton v-if="!readOnly" @click="$router.push('/admin/orders/create')">{{ t('orders.newOrder') }}</AppButton>
       </template>
     </PageHeader>
 
     <div class="mb-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-theme-xs dark:border-gray-800 dark:bg-white/[0.03]">
       <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-8">
         <AppInput v-model="phone" :label="t('common.phone')" placeholder="+998..." />
-        <AppSelect v-model="status" :label="t('common.status')">
-          <option value="">{{ t('common.all') }}</option>
-          <option v-for="s in ORDER_STATUSES" :key="s" :value="s">{{ enumLabel('orderStatus', s) }}</option>
-        </AppSelect>
+        <AppMultiSelect
+          v-model="statuses"
+          :label="t('common.status')"
+          :options="statusFilterOptions"
+          :placeholder="t('common.all')"
+          :all-label="t('common.all')"
+        />
         <AppSelect v-model="courierId" :label="t('common.courier')">
           <option value="">{{ t('common.all') }}</option>
           <option v-for="c in couriers" :key="c.id" :value="String(c.id)">{{ c.fullName }}</option>
@@ -787,35 +894,53 @@ onMounted(async () => {
       {{ error }}
     </div>
 
+    <div
+      v-if="!columnDefs.some((col) => colOn(col.key))"
+      class="rounded-2xl border border-dashed border-gray-200 px-5 py-6 text-center text-theme-sm text-gray-500 dark:border-gray-800 dark:text-gray-400"
+    >
+      {{ t('orders.noColumns') }}
+    </div>
     <DataTable
+      v-else
       :loading="loading"
       :empty="!loading && !orders.length ? t('orders.notFound') : undefined"
     >
       <template #head>
-        <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.id') }}</th>
-        <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.customer') }}</th>
-        <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.phone') }}</th>
-        <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('locations.region') }} / {{ t('locations.place') }}</th>
-        <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.status') }}</th>
-        <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.amount') }}</th>
-        <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.courier') }}</th>
-        <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.createdAt') }}</th>
-        <th class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.updatedAt') }}</th>
-        <th class="px-5 py-3 text-right text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.actions') }}</th>
+        <th v-if="colOn('id')" class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.id') }}</th>
+        <th v-if="colOn('customer')" class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.customer') }}</th>
+        <th v-if="colOn('phone')" class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.phone') }}</th>
+        <th v-if="colOn('region')" class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('locations.region') }} / {{ t('locations.place') }}</th>
+        <th v-if="colOn('address')" class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.address') }}</th>
+        <th v-if="colOn('status')" class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.status') }}</th>
+        <th v-if="colOn('amount')" class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.amount') }}</th>
+        <th v-if="colOn('courier')" class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.courier') }}</th>
+        <th v-if="colOn('createdAt')" class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.createdAt') }}</th>
+        <th v-if="colOn('updatedAt')" class="px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ t('common.updatedAt') }}</th>
+        <th v-if="colOn('actions')" class="sticky right-0 z-10 whitespace-nowrap bg-gray-50 px-5 py-3 text-right text-theme-xs font-medium text-gray-500 dark:bg-gray-dark dark:text-gray-400">{{ t('common.actions') }}</th>
       </template>
       <tr v-for="o in orders" :key="o.id">
-        <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ o.id }}</td>
-        <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ o.customerName || t('common.empty') }}</td>
-        <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ o.customerPhone || t('common.empty') }}</td>
-        <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">
+        <td v-if="colOn('id')" class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ o.id }}</td>
+        <td v-if="colOn('customer')" class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ o.customerName || t('common.empty') }}</td>
+        <td v-if="colOn('phone')" class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ o.customerPhone || t('common.empty') }}</td>
+        <td v-if="colOn('region')" class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">
           <div v-if="o.regionName || o.districtName" class="flex flex-col leading-snug">
             <span v-if="o.regionName" class="font-medium text-gray-800 dark:text-white/90">{{ o.regionName }}</span>
             <span v-if="o.districtName" class="text-theme-xs text-gray-500 dark:text-gray-400">{{ o.districtName }}</span>
           </div>
           <span v-else>{{ t('common.empty') }}</span>
         </td>
-        <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">
+        <td v-if="colOn('address')" class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">
+          <span
+            class="block max-w-64 whitespace-normal break-words leading-snug"
+            :title="o.address || undefined"
+          >
+            {{ o.address || t('common.empty') }}
+          </span>
+        </td>
+        <td v-if="colOn('status')" class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">
+          <AppBadge v-if="readOnly" :tone="statusTone(o.orderStatus)">{{ enumLabel('orderStatus', o.orderStatus, t('common.empty')) }}</AppBadge>
           <select
+            v-else
             class="h-9 min-w-36 rounded-lg border px-2.5 text-theme-sm font-medium shadow-theme-xs focus:outline-hidden focus:ring-3 disabled:cursor-not-allowed disabled:opacity-80"
             :class="statusSelectClass(o.orderStatus || 'NEW')"
             :value="o.orderStatus || 'NEW'"
@@ -825,23 +950,23 @@ onMounted(async () => {
             <option v-for="s in ORDER_STATUSES" :key="s" :value="s">{{ enumLabel('orderStatus', s) }}</option>
           </select>
         </td>
-        <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ money(o.totalSum) }}</td>
-        <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ o.courierName || t('common.empty') }}</td>
-        <td class="whitespace-nowrap px-5 py-3 tabular-nums" :title="dateTime(o.createdAt) || undefined">
+        <td v-if="colOn('amount')" class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ money(o.totalSum) }}</td>
+        <td v-if="colOn('courier')" class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ o.courierName || t('common.empty') }}</td>
+        <td v-if="colOn('createdAt')" class="whitespace-nowrap px-5 py-3 tabular-nums" :title="dateTime(o.createdAt) || undefined">
           <div v-if="splitDateTime(o.createdAt)" class="flex flex-col leading-snug">
             <span class="text-theme-sm font-medium text-gray-800 dark:text-white/90">{{ splitDateTime(o.createdAt)?.date }}</span>
             <span v-if="splitDateTime(o.createdAt)?.time" class="text-theme-xs text-gray-500 dark:text-gray-400">{{ splitDateTime(o.createdAt)?.time }}</span>
           </div>
           <span v-else class="text-theme-sm text-gray-400 dark:text-gray-500">{{ t('common.empty') }}</span>
         </td>
-        <td class="whitespace-nowrap px-5 py-3 tabular-nums" :title="dateTime(o.updatedAt) || undefined">
+        <td v-if="colOn('updatedAt')" class="whitespace-nowrap px-5 py-3 tabular-nums" :title="dateTime(o.updatedAt) || undefined">
           <div v-if="splitDateTime(o.updatedAt)" class="flex flex-col leading-snug">
             <span class="text-theme-sm font-medium text-gray-800 dark:text-white/90">{{ splitDateTime(o.updatedAt)?.date }}</span>
             <span v-if="splitDateTime(o.updatedAt)?.time" class="text-theme-xs text-gray-500 dark:text-gray-400">{{ splitDateTime(o.updatedAt)?.time }}</span>
           </div>
           <span v-else class="text-theme-sm text-gray-400 dark:text-gray-500">{{ t('common.empty') }}</span>
         </td>
-        <td class="px-5 py-3 text-right text-theme-sm text-gray-700 dark:text-gray-300">
+        <td v-if="colOn('actions')" class="sticky right-0 z-10 whitespace-nowrap bg-white px-5 py-3 text-right text-theme-sm text-gray-700 dark:bg-gray-dark dark:text-gray-300">
           <button
             type="button"
             data-order-action-trigger
@@ -860,6 +985,29 @@ onMounted(async () => {
       </tr>
     </DataTable>
 
+    <AppModal :open="columnsOpen" :title="t('orders.columns')" @close="columnsOpen = false">
+      <p class="mb-4 text-theme-sm text-gray-500 dark:text-gray-400">{{ t('orders.columnsHint') }}</p>
+      <div class="space-y-2">
+        <label
+          v-for="col in columnDefs"
+          :key="col.key"
+          class="flex cursor-pointer items-center gap-3 rounded-xl border border-gray-200 px-4 py-3 text-theme-sm text-gray-800 transition hover:bg-gray-50 dark:border-gray-800 dark:text-white/90 dark:hover:bg-white/5"
+        >
+          <input
+            type="checkbox"
+            class="size-4 rounded border-gray-300 text-brand-500 focus:ring-brand-500/30 dark:border-gray-600 dark:bg-gray-800"
+            :checked="colOn(col.key)"
+            @change="setColumn(col.key, ($event.target as HTMLInputElement).checked)"
+          />
+          <span>{{ col.label }}</span>
+        </label>
+      </div>
+      <div class="mt-5 flex flex-wrap justify-end gap-2">
+        <AppButton variant="secondary" @click="showAllColumns">{{ t('orders.showAllColumns') }}</AppButton>
+        <AppButton @click="columnsOpen = false">{{ t('common.save') }}</AppButton>
+      </div>
+    </AppModal>
+
     <Teleport to="body">
       <div
         v-if="openMenuOrderId !== null"
@@ -868,6 +1016,7 @@ onMounted(async () => {
         :style="{ top: `${menuPos.top}px`, left: `${menuPos.left}px` }"
       >
         <button
+          v-if="!readOnly"
           type="button"
           class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-theme-sm text-gray-700 transition hover:bg-gray-100 disabled:opacity-50 dark:text-gray-200 dark:hover:bg-white/5"
           :disabled="printingId === openMenuOrderId"
@@ -959,11 +1108,20 @@ onMounted(async () => {
           <p><span class="text-gray-500 dark:text-gray-400">{{ t('common.amount') }}:</span> {{ money(detail.totalAmount) }}</p>
         </div>
 
-        <div v-if="!isStatusLocked(detail.status)" class="mb-4 flex flex-wrap items-end gap-2">
-          <AppSelect v-model="newStatus" :label="t('common.status')" class="min-w-48 flex-1">
-            <option v-for="s in ORDER_STATUSES" :key="s" :value="s">{{ enumLabel('orderStatus', s) }}</option>
-          </AppSelect>
-          <AppButton :loading="statusSaving" @click="saveStatus">{{ t('common.save') }}</AppButton>
+        <div v-if="!readOnly && !isStatusLocked(detail.status)" class="mb-4 space-y-3">
+          <div class="flex flex-wrap items-end gap-2">
+            <AppSelect v-model="newStatus" :label="t('common.status')" class="min-w-48 flex-1">
+              <option v-for="s in ORDER_STATUSES" :key="s" :value="s">{{ enumLabel('orderStatus', s) }}</option>
+            </AppSelect>
+            <AppButton :loading="statusSaving" @click="saveStatus">{{ t('common.save') }}</AppButton>
+          </div>
+          <AppTextarea
+            v-model="statusComment"
+            :label="t('orders.statusComment')"
+            :placeholder="t('orders.statusCommentPlaceholder')"
+            :maxlength="200"
+            :rows="2"
+          />
         </div>
         <p v-else class="mb-4 text-theme-sm text-gray-500 dark:text-gray-400">
           {{ t('common.status') }}: {{ enumLabel('orderStatus', detail.status) }}
@@ -982,12 +1140,42 @@ onMounted(async () => {
               </tr>
             </thead>
             <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
-              <tr v-for="(item, i) in detail.items || []" :key="i">
+              <tr v-if="detailItemGroups.paid.length && detailItemGroups.bonus.length">
+                <td colspan="5" class="bg-gray-50 px-5 py-2 text-theme-xs font-semibold uppercase tracking-wide text-gray-500 dark:bg-white/[0.03] dark:text-gray-400">
+                  {{ t('orders.paidProducts') }}
+                </td>
+              </tr>
+              <tr v-for="(item, i) in detailItemGroups.paid" :key="`paid-${item.id ?? i}`">
                 <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ item.productName || item.productId }}</td>
                 <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ item.quantity ?? 0 }}</td>
                 <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ money(item.price) }}</td>
                 <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ money(item.totalSum) }}</td>
-                <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ item.isBonus ? t('common.yes') : t('common.no') }}</td>
+                <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">
+                  <AppBadge tone="gray">{{ t('common.no') }}</AppBadge>
+                </td>
+              </tr>
+              <tr v-if="detailItemGroups.bonus.length">
+                <td colspan="5" class="bg-success-50 px-5 py-2 text-theme-xs font-semibold uppercase tracking-wide text-success-700 dark:bg-success-500/10 dark:text-success-400">
+                  {{ t('orders.bonusProducts') }}
+                </td>
+              </tr>
+              <tr
+                v-for="(item, i) in detailItemGroups.bonus"
+                :key="`bonus-${item.id ?? i}`"
+                class="bg-success-50/70 dark:bg-success-500/10"
+              >
+                <td class="px-5 py-3 text-theme-sm text-gray-800 dark:text-white/90">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span>{{ item.productName || item.productId }}</span>
+                    <AppBadge tone="success">{{ t('common.bonus') }}</AppBadge>
+                  </div>
+                </td>
+                <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ item.quantity ?? 0 }}</td>
+                <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{{ money(item.price) }}</td>
+                <td class="px-5 py-3 text-theme-sm font-medium text-success-700 dark:text-success-400">{{ money(item.totalSum) }}</td>
+                <td class="px-5 py-3 text-theme-sm text-gray-700 dark:text-gray-300">
+                  <AppBadge tone="success">{{ t('common.yes') }}</AppBadge>
+                </td>
               </tr>
               <tr v-if="!(detail.items && detail.items.length)">
                 <td colspan="5" class="px-5 py-4 text-center text-theme-sm text-gray-500 dark:text-gray-400">
@@ -1084,10 +1272,13 @@ onMounted(async () => {
             :all-label="t('common.all')"
             all-means-every
           />
-          <AppSelect v-model="excelStatus" :label="t('common.status')">
-            <option value="">{{ t('common.all') }}</option>
-            <option v-for="s in ORDER_STATUSES" :key="s" :value="s">{{ enumLabel('orderStatus', s) }}</option>
-          </AppSelect>
+          <AppMultiSelect
+            v-model="excelStatuses"
+            :label="t('common.status')"
+            :options="statusFilterOptions"
+            :placeholder="t('common.all')"
+            :all-label="t('common.all')"
+          />
           <AppMultiSelect
             v-model="excelCategoryIds"
             :label="t('common.category')"
@@ -1198,10 +1389,13 @@ onMounted(async () => {
             <option value="">{{ t('common.all') }}</option>
             <option v-for="c in couriers" :key="c.id" :value="String(c.id)">{{ c.fullName }}</option>
           </AppSelect>
-          <AppSelect v-model="printStatus" :label="t('common.status')">
-            <option value="">{{ t('common.all') }}</option>
-            <option v-for="s in ORDER_STATUSES" :key="s" :value="s">{{ enumLabel('orderStatus', s) }}</option>
-          </AppSelect>
+          <AppMultiSelect
+            v-model="printStatuses"
+            :label="t('common.status')"
+            :options="statusFilterOptions"
+            :placeholder="t('common.all')"
+            :all-label="t('common.all')"
+          />
           <AppMultiSelect
             v-model="printRegionIds"
             :label="t('locations.region')"
